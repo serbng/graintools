@@ -1,0 +1,14 @@
+#   files in datasets   #
+#########################
+*.dat
+*.cor
+*.fit
+
+#       archives        #
+#########################
+*.7z
+
+#      track records    #
+#########################
+track_record*.txt
+big_list1.txt
