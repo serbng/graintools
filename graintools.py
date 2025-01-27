@@ -4,7 +4,7 @@ from file_parsing import DatFileSeries
 import matplotlib.pyplot as plt
 from mpl_toolkits.axes_grid1 import make_axes_locatable
 
-def track_peak(dfs: DatFileSeries, peak_position: tuple, boxsizes: tuple):
+def track_peak(dfs, peak_position: tuple, boxsizes: tuple):
     peak_x, peak_y = peak_position[0], peak_position[1]
     boxsize_x, boxsize_y = boxsizes[0], boxsizes[1]
     
@@ -13,9 +13,12 @@ def track_peak(dfs: DatFileSeries, peak_position: tuple, boxsizes: tuple):
             'y_position': lambda x: np.logical_and(np.greater(x, peak_y - boxsize_y/2), 
                                                    np.less(   x, peak_y + boxsize_y/2))}
     
-    peaks = np.empty((0,12))
+    nb_attributes = dfs.datlist[0].data_asarray.shape[1]
+    
+    peaks = np.empty((0,nb_attributes + 1))
     
     for i, datfile in enumerate(dfs.datlist):
+        #filtering
         matching_indices = np.full((datfile.number_spots,), True)
         for attribute, rule in mask.items():
             matching_indices = np.logical_and(matching_indices,
@@ -25,7 +28,7 @@ def track_peak(dfs: DatFileSeries, peak_position: tuple, boxsizes: tuple):
         if not any(matching_indices):
             continue
         
-        result = datfile.data_asarray()[matching_indices]
+        result = datfile.data_asarray[matching_indices]
         
         distance_x = np.abs(result[:, 0] - peak_x)
         distance_y = np.abs(result[:, 1] - peak_y)
@@ -102,7 +105,7 @@ class SpotFamily:
     def loadtxt(self, filename: str):
         arr = np.loadtxt(filename)
         if arr.shape[1] != len(self._columns):
-            raise(ValueError, f'Expected {self._columns} columns, got {arr.shape[1]}.')
+            raise(ValueError, f'Expected {len(self._columns)} columns, got {arr.shape[1]}.')
         
         for row in self.data:
             self.set(row = row)
@@ -111,11 +114,11 @@ class SpotFamily:
     
     def loadarray(self, arr: np.ndarray):
         if arr.shape[1] != len(self._columns):
-            raise(ValueError, f'Expected {self._columns} columns, got {arr.shape[1]}.')
+            raise(ValueError, f'Expected {len(self._columns)} columns, got {arr.shape[1]}.')
         for row in arr:
             self.set(row = row)
             
-    def plot(self, sample_x: np.ndarray, sample_y: np.ndarray, attribute: str = 'intensity', **kwargs):
+    def plot(self, sample_x: np.ndarray, sample_y: np.ndarray, attribute: str = 'intensity', ax = None, **kwargs):
         if sample_x.shape != sample_y.shape:
             raise(ValueError, f'sample_x shape {sample_x.shape} is different than sample_y shape {sample_y.shape}')
         
@@ -130,12 +133,12 @@ class SpotFamily:
             j = int(image_number  % data_shape[1])
             values[i,j] = getattr(self, attribute)[index]
         
-        ax = plt.gca()
-        if not ax.has_data():
-            ax.set_xlabel('sample position [µm]')
-            ax.set_ylabel('sample position [µm]')
-            ax.set_aspect('equal')
+        if ax is None:
+            ax = plt.gca()            
         image = ax.pcolormesh(sample_x, sample_y, values, **kwargs)
+        ax.set_xlabel('sample position [µm]')
+        ax.set_ylabel('sample position [µm]')
+        ax.set_aspect('equal')
         divider = make_axes_locatable(ax)
         cbar_ax = divider.append_axes('right', '5%', pad = 0.1)
         plt.colorbar(image, cax = cbar_ax, orientation = 'vertical')

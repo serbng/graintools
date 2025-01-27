@@ -1,70 +1,11 @@
 import numpy as np
-import os, multiprocessing, itertools
+import os
+import multiprocessing
+import itertools
+import time
 from tqdm.autonotebook import tqdm
 from numpy.linalg import norm
 
-######################################################################
-#   GETTING THE MOTOR POSITIONS FROM THE HEADER OF THE .TIF IMAGES   #
-######################################################################
-#
-#                    --- DEPRECATED ---
-#                --- USE THE .H5 FILE INSTEAD ---
-#
-# Compared to using the .h5 file, get_motor_fileseries will open all
-# the images, meaning that it will be much slower.
-# 
-# A minimal working example on how to use in an equivalent way the h5
-# file is:
-#
-# import h5py
-# with h5py.File(path_to_h5) as f:
-#     xech = f['1.1/measurement/xech'][:]
-#     yech = f['1.1/measurement/yech'][:]
-
-from PIL import Image
-from PIL.ExifTags import TAGS
-
-def get_motor(ExpFolder: str, image_index: int, nbdigits_filename: int) -> np.ndarray:
-    fileimg_temp = f'img_{image_index:0>{nbdigits_filename}d}.tif'
-    fileimg_temp_abs = os.path.join(ExpFolder,fileimg_temp)
-    
-    EXIF = Image.open(fileimg_temp_abs).getexif()
-    
-    # 0x010E is the HEX value for the ImageDescription tag
-    ech_pos = (EXIF.get(0x010E))
-    
-    # split and evaluate ech_pos (whose type is a string) to get xech and yech
-    xech = float(ech_pos.split(' ')[0].split('=')[1])
-    yech = float(ech_pos.split(' ')[1].split('=')[1])
-    
-    return np.array([xech, yech])
-
-def get_motor_fileseries(ExpFolder: str, nb_rows: int, nb_cols: int, nbdigits_filename: int) -> np.ndarray:
-    
-    nb_files = nb_rows * nb_cols
-    nb_cpus  = multiprocessing.cpu_count()
-    
-    print(f"Using {nb_cpus} cpus.")
-        
-    with multiprocessing.Pool(nb_cpus) as pool:
-        absolute_position = pool.starmap(lambda x: get_motor(ExpFolder, x, nbdigits_filename),
-                                        tqdm(range(0, nb_files), total = nb_files, desc = 'Fetching motor positions'),
-                                        chunksize = 1)
-
-    if not multiprocessing.active_children():
-        print('Done!')
-
-    absolute_position = np.array(absolute_position)
-
-    absolute_xech = absolute_position[:,0].reshape(nb_rows, nb_cols)
-    absolute_yech = absolute_position[:,1].reshape(nb_rows, nb_cols)
-
-    relative_xech = ((absolute_xech - absolute_xech[0,0]) * 1e3)
-    relative_yech = ((absolute_yech - absolute_yech[0,0]) * 1e3)
-
-    return relative_xech, relative_yech
-
-######################################################################
 
 def get_nbdigits_filename(nb_files: int) -> int:
     res_divis = nb_files
@@ -98,100 +39,55 @@ def remove_newline(string: str):
 ######################################################################
 
 class DatFile:
-    def __init__(self, filename: str):
+    def __init__(self, filename: str, **kwargs):
         
         try:
-            with open(filename, 'r') as file:
-                self.filename = filename
-                
-                # List of lines in the file
-                lines = file.readlines()
-                
-                # Read footer first to get the number of spots
-                # self.number_spots
-                # self.timestamp
-                # self.software
-                self._read_file_footer(lines)
-                
-                # Build attributes for peaks data
-                self._read_peaks_data(lines)
+            self.filename = filename
+            self.data_asarray = np.loadtxt(filename, skiprows=1, **kwargs)
+            self.number_spots = self.data_asarray.shape[0]
+            self.number_cols  = self.data_asarray.shape[1]
+            
+            self._all_columns = ["x_position",
+                                "y_position",
+                                "intensity",
+                                "intensity_sub",
+                                "fwhm_major_axis",
+                                "fwhm_minor_axis",
+                                "inclination",
+                                "x_deviation",
+                                "y_deviation",
+                                "intensity_background",
+                                "intensity_maximum"]
+            
+            # Out of all the available columns, the file had only the first
+            # self.number_cols
+            self._columns = self._all_columns[:self.number_cols]
+            self._set_attributes()
+            
         except IOError:
             print(f"Can't find the file \n{filename}")
     
-    def _headers_to_attrs(self):
-        # Correspondance between columns header and attributes
-        return {'peak_X': 'x_position',
-                'peak_Y': 'y_position',
-                'peak_Itot': 'intensity',
-                'peak_Isub': 'intensity_sub',
-                'peak_fwaxmaj': 'fwhm_major_axis',
-                'peak_fwaxmin': 'fwhm_minor_axis',
-                'peak_inclination': 'inclination',
-                'Xdev': 'x_deviation',
-                'Ydev': 'y_deviation',
-                'peak_bkg': 'intensity_background',
-                'Ipixmax':  'intensity_maximum'}
+    def _set_attributes(self):
+        for attribute, data in zip(self._columns, self.data_asarray.T):
+            setattr(self, attribute, data)
     
-    def _check_header(self, line):
-        # Line should contain the header of the dat file
-        # Sample entry
-        #
-        # peak_X peak_Y peak_Itot peak_Isub peak_fwaxmaj peak_fwaxmin peak_inclination Xdev Ydev peak_bkg Ipixmax
-        #
-        # Check that all the headers are present in the keys of _headers()
-        headers = list(self._headers_to_attrs().keys())
-        if not headers == line.split():
-            raise(ValueError, 'Unexpected peak header structure')
+    def savetxt(self, filename: str):
+        pad = 2 # this is because the header starts with '# '
+        header  = f'File created at {time.asctime()} with file_parsing.py\n'
+        header += f'Comments: nb of peaks {self.data_asarray.shape[0]}\n'
+        fmts   = [] 
+        for column_number in range(self.data_asarray.shape[1]):
+            column = self._columns[column_number]
+            header += f'{column} '
+            fmts.append(f'%{len(column)}.2f')
         
-    def _read_peaks_data(self, file_lines: list):
-        # List of headers from self._headers_to_attrs() dictionary
-        headers = list(self._headers_to_attrs().keys())
-        
-        # Initialize dictionary entries with the keys and NaN arrays
-        # with proper length
-        peaks_data = {}
-        for header in headers:
-            peaks_data[header] = np.full(self.number_spots, np.NaN)
-        
-        # Get start and end line number where the peak data starts
-        # This covers for changes in the dat file if there will be a header
-        for line_number, line in enumerate(file_lines):
-            if line.startswith("peak_X"):
-                self._check_header(line)
-                start_line_number = line_number + 1
-                break
-        end_line_number = start_line_number + self.number_spots
-        
-        # Iterate over the lines that have the peaks data and get the values        
-        for line_number in range(start_line_number, end_line_number):
-            # Single line data
-            data = [float(value) for value in file_lines[line_number].split()]
-            data_position = line_number - start_line_number
-            # Set data in dictionary
-            for header, datum in zip(headers, data):
-                peaks_data[header][data_position] = datum
-        
-        # Set attributes
-        for header, attr in self._headers_to_attrs().items():
-            setattr(self, attr, peaks_data[header])
-        
-    def _read_file_footer(self, file_lines: list):
-        # sample last line:
-        #
-        # '# Comments: nb of peaks 3060'
-        last_line = clean_string(file_lines[-1], character_list).split()
-        self.number_spots = int(last_line[-1])
-        # sample second last line:
-        #
-        # '# File created at Mon Oct 14 10:20:13 2024 with IOLaueTools.py\n'
-        second_last_line = clean_string(file_lines[-2], character_list).split(" with ")
-        self.timestamp = second_last_line[0].split(" File created at ")[-1]
-        self.software  = second_last_line[1]
-        
+        # modify first formatter to shift first columns $pad caracters to the left
+        fmts[0] = f'%{len(self._columns[0]) + pad}.2f'
+            
+        np.savetxt(filename, self.data_asarray, header = header, fmt = fmts)
+    
     def filterby(self, 
-                 attr: str = '', 
-                 rule = lambda x: x,
-                 filter_dict: dict = {},
+                 mask: dict,
                  return_fit_params: bool = False,
                  overwrite: bool = False):
         """Filter the peaks according to a given rule
@@ -203,39 +99,48 @@ class DatFile:
             return_fit_params (bool, optional): whether to return all the dat file columns or just the positions of the peaks. Defaults to False.
             overwrite (bool, optional): whether to overwrite the values of the attributes with the new ones. If False, the values that match the filtering rule are returned. Defaults to False.
         """
-        attributes = list(self._headers_to_attrs().values())
+        # Sir, if dictionary is empty, that's a no no
+        if len(mask) < 1:
+            raise(ValueError, 'mask dictionary must contain at least one entry')
         
-        # If the dictionary is specified
-        if len(filter_dict) > 0:
-            matching_indices = np.full((self.number_spots,), True)
-            for attr, rule in filter_dict.items():
-                matching_indices = np.logical_and(matching_indices,
-                                                  rule(getattr(self, attr)))
-        # else, I'm checking only one condition
-        else: 
-            matching_indices = rule(getattr(self, attr))
-        
+        # If the filters don't match the attributes or, that's also a no no
+        if len(set(list(mask.keys())) & set(self._columns)) == 0:
+            raise(AttributeError, 'No attributes match your filters')
+        # If an item in mask is not present in self._columns warn the user and remove it
+        elif not all([mask in self._columns for mask in mask.keys()]):
+            print("Warning, not all input filters match an attribute.")
+            unused_masks = list(set(mask.keys() - set(self._columns)))
+            for to_remove in unused_masks:
+                print(f'Ignoring {to_remove}')
+                del mask[to_remove]
+
+        matching_indices = np.full((self.number_spots,), True)
+        for attr, rule in mask.items():
+            matching_indices = np.logical_and(matching_indices,
+                                                rule(getattr(self, attr)))
+
         # If matching_indices is full of False, i.e. nothing matches
         # write proper result and exit
         if not any(matching_indices):
             if overwrite:
-                for attribute in attributes:
+                for attribute in self._columns:
                     setattr(self, attribute, np.NaN)
                 return
             else:
-                shape = (11,) if return_fit_params else (2,)
+                shape = (self.number_cols,) if return_fit_params else (2,)
                 return np.full(shape, np.NaN)
         
         # If I want to overwrite the attributes I take a shorter route
         if overwrite:
-            for attribute in attributes:
+            self.data_asarray = self.data_asarray[matching_indices, :]
+            self.number_spots = self.data_asarray.shape[0]
+            for attribute in self._columns:
                 setattr(self, attribute, getattr(self, attribute)[matching_indices])
-            self.number_spots = len(self.x_position)
             return
         
         # otherwise go all the way and return proper result
         filtered = {}
-        for attribute in attributes:
+        for attribute in self._columns:
             filtered[attribute] = getattr(self, attribute)[matching_indices]
         
         if return_fit_params:
@@ -243,12 +148,7 @@ class DatFile:
         else:
             return np.vstack((filtered['x_position'], 
                               filtered['y_position'])).T
-        
-    def data_asarray(self):
-        rows = [getattr(self, attr) for attr in self._headers_to_attrs().values()]
-        return np.vstack(tuple(rows)).T
-
-                   
+             
 ######################################################################
 #                      PARSE DAT FILE SERIES                         #
 ######################################################################
@@ -358,7 +258,7 @@ class DatFileSeries:
         return attributes    
         
     def _inherit_attributes(self):
-        """Look through the attributes of class DatFile and create corresponding attributes for FitFileSeries containing the values of given fitfile attribute for each parsed fitfile"""
+        """Look through the attributes of class DatFile and create corresponding attributes for DatFileSeries containing the values of given fitfile attribute for each parsed datfile"""
         # List of attributes from a datfile loaded on the DatFileSeries class
         # Value chosen to be in the center of the scan
         datfile_attr_list = list(vars(self.datlist[self.nb_files//2]).keys())

@@ -1,26 +1,25 @@
-import os, sys
-sys.path.append('/data/bm32/inhouse/STAFF/SERGIOB')
-
-class HidePrint:
-    def __enter__(self):
-        self._original_stdout = sys.stdout
-        sys.stdout = open(os.devnull, 'w')
-
-    def __exit__(self, exc_type, exc_val, exc_tb):
-        sys.stdout.close()
-        sys.stdout = self._original_stdout
-
-import matplotlib.pyplot as plt
 import numpy as np
-import LaueTools.IOLaueTools as IOLT
-import fabio
+import PIL
 import h5py
-
+import matplotlib.pyplot as plt
+from mpl_toolkits.axes_grid1 import make_axes_locatable
 from scipy.optimize import curve_fit
 
 def __gaussian__(x, A, mu, sigma):
-    return A*np.exp(-(x-mu)**2/(2*sigma**2))
+    return A * np.exp(- (x - mu)**2 / (2 * sigma**2))
 
+#        --- USE THE .H5 FILE TO READ MOTOR POSITIONS ---
+#
+# Compared to using the .h5 file, get_motor_fileseries will open all
+# the images, meaning that it will be much slower.
+# 
+# A minimal working example on how to use in an equivalent way the h5
+# file is:
+#
+# import h5py
+# with h5py.File(path_to_h5) as f:
+#     xech = f['1.1/measurement/xech'][:]
+#     yech = f['1.1/measurement/yech'][:]
 
 """
 List of helper functions
