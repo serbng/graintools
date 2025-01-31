@@ -8,8 +8,14 @@
 #       archives        #
 #########################
 *.7z
+*.tar.xz
 
 #      track records    #
 #########################
 track_record*.txt
 big_list1.txt
+
+#        images         #
+#########################
+*.svg
+*.png

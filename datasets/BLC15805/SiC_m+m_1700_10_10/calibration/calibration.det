@@ -1,0 +1,19 @@
+83.04200, 1056.0300, 1128.9800, 0.2610000, 0.3000000, 0.07340000, 2018, 2016
+Sample-Detector distance(IM), xO, yO, angle1, angle2, pixelsize, dim1, dim2
+Calibration done with Ge at Fri Dec  6 15:11:44 2024 with LaueToolsGUI.py
+Experimental Data file: /data/visitor/blc15805/bm32/20241029/RAW_DATA/SiCs_mm/SiCs_mm_ref_Ge_XEOL_2/scan0002/img_0000_LT_0.dat
+Orientation Matrix:
+[[0.6483429,0.5389369,0.5377718],[0.0437929,0.6787732,-0.7330410],[-0.7600879,0.4988125,0.4164762]]
+# Material : Ge
+# dd : 83.042
+# xcen : 1056.03
+# ycen : 1128.98
+# xbet : 0.261
+# xgam : 0.3
+# pixelsize : 0.0734
+# xpixelsize : 0.0734
+# ypixelsize : 0.0734
+# CCDLabel : sCMOS
+# framedim : (2018, 2016)
+# detectordiameter : 162.93332000000004
+# kf_direction : Z>0

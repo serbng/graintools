@@ -1,0 +1,19 @@
+85.48200, 1040.2000, 1126.6600, 0.4510000, 0.3320000, 0.07340000, 2018, 2016
+Sample-Detector distance(IM), xO, yO, angle1, angle2, pixelsize, dim1, dim2
+Calibration done with Ge at Wed Sep 11 14:02:52 2024 with LaueToolsGUI.py
+Experimental Data file: /home/esrf/bongiorn/notebooks_shared/SERGIOB/Diamonds/Beatriz a322865/Ge_peaks.dat
+Orientation Matrix:
+[[-0.5820756,0.4987245,-0.6422722],[-0.6566417,-0.7541142,0.0095326],[-0.4795602,0.4272967,0.7664400]]
+# Material : Ge
+# dd : 85.482
+# xcen : 1040.2
+# ycen : 1126.66
+# xbet : 0.451
+# xgam : 0.332
+# pixelsize : 0.0734
+# xpixelsize : 0.0734
+# ypixelsize : 0.0734
+# CCDLabel : sCMOS
+# framedim : (2018, 2016)
+# detectordiameter : 162.93332000000004
+# kf_direction : Z>0

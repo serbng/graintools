@@ -106,6 +106,7 @@ class DatFile:
         # If the filters don't match the attributes or, that's also a no no
         if len(set(list(mask.keys())) & set(self._columns)) == 0:
             raise(AttributeError, 'No attributes match your filters')
+            
         # If an item in mask is not present in self._columns warn the user and remove it
         elif not all([mask in self._columns for mask in mask.keys()]):
             print("Warning, not all input filters match an attribute.")
@@ -114,10 +115,10 @@ class DatFile:
                 print(f'Ignoring {to_remove}')
                 del mask[to_remove]
 
-        matching_indices = np.full((self.number_spots,), True)
+        matching_indices = np.full((self.number_spots, ), True)
         for attr, rule in mask.items():
             matching_indices = np.logical_and(matching_indices,
-                                                rule(getattr(self, attr)))
+                                              rule(getattr(self, attr)))
 
         # If matching_indices is full of False, i.e. nothing matches
         # write proper result and exit
@@ -146,8 +147,7 @@ class DatFile:
         if return_fit_params:
             return np.vstack(tuple([attribute for attribute in filtered.values()])).T
         else:
-            return np.vstack((filtered['x_position'], 
-                              filtered['y_position'])).T
+            return np.vstack((filtered['x_position'], filtered['y_position'])).T
              
 ######################################################################
 #                      PARSE DAT FILE SERIES                         #
@@ -293,40 +293,34 @@ class DatFileSeries:
         
         return values
                     
-    def track_spot_around(self, position: tuple, radius: float, verbose: bool = False):
+    def track(self, position: tuple, radius: float):
         # Initialization: for each file an array np.array([x_position, y_position])
         neighbours = np.full((self.nb_files, 2), np.NaN)
-
-        position = np.array(position)
-    
+        position   = np.array(position) 
+        
         for dat_number, datfile in tqdm(enumerate(self.datlist),
                                         total = self.nb_files,
                                         desc  = 'Progress'):
             
             # matrix with x_position, y_position as columns
-            spots = np.array([datfile.x_position, datfile.y_position]).T    
+            spots = np.vstack((datfile.x_position, datfile.y_position)).T    
             
             # Go through the spots and determine all the spots that fit the
             # criterion. Then keep only the closest one
             track_record = {}
-            for spot in spots: #this will take a row at a time. neat!
-                distance = norm(spot - position)
-                
-                if distance < radius:
+            for spot in spots: #this will take a row at a time. neat! 
+                if norm(spot - position) < radius:
                     track_record[distance] = spot
-
+                    
             try:
                 closest = min(track_record.keys())
-                
                 neighbours[dat_number] = track_record[closest]
             except ValueError: # Happens when the dictionary is still empty
-                               # i.e. when no peak match has been found
-                if verbose:
-                    print(f"Found no match in file {datfile.filename}")
+                pass           # i.e. when no peak match has been found
                  
         return neighbours
     
-    
+
     
 ######################################################################
 #                      PARSE A SINGLE FIT FILE                       #
@@ -822,7 +816,7 @@ class FitFileSeries:
                 
             values = np.full((self.nb_files, *attr_shape), np.NaN)
         
-        for file_number in range(0, self.nb_files): 
+        for file_number in range(self.nb_files): 
             try: 
                 values[file_number] = getattr(self.fitlist[file_number], attr)
             except AttributeError:

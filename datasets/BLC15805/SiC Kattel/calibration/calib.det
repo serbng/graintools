@@ -1,0 +1,19 @@
+83.04200, 1056.0400, 1128.9600, 0.2620000, 0.3020000, 0.07340000, 2018, 2016
+Sample-Detector distance(IM), xO, yO, angle1, angle2, pixelsize, dim1, dim2
+Calibration done with Ge at Tue Nov 19 16:46:59 2024 with LaueToolsGUI.py
+Experimental Data file: /home/esrf/bongiorn/notebooks_shared/SERGIOB/20241029 - blc15805/SiC Kattel/Gepeaks.dat
+Orientation Matrix:
+[[0.6483373,0.5389500,0.5377655],[0.0437891,0.6787629,-0.7330508],[-0.7600929,0.4988124,0.4164671]]
+# Material : Ge
+# dd : 83.042
+# xcen : 1056.04
+# ycen : 1128.96
+# xbet : 0.262
+# xgam : 0.302
+# pixelsize : 0.0734
+# xpixelsize : 0.0734
+# ypixelsize : 0.0734
+# CCDLabel : sCMOS
+# framedim : (2018, 2016)
+# detectordiameter : 162.93332000000004
+# kf_direction : Z>0

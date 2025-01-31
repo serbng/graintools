@@ -1,0 +1,19 @@
+82.77900, 1024.8500, 1128.2700, 0.4200000, 0.3420000, 0.07340000, 2018, 2016
+Sample-Detector distance(IM), xO, yO, angle1, angle2, pixelsize, dim1, dim2
+Calibration done with Ge at Fri Sep 20 16:49:52 2024 with LaueToolsGUI.py
+Experimental Data file: /data/visitor/a321204/bm32/20240919/RAW_DATA/lto_fa2/lto_fa2_refGe/scan0002/img_0000_LT_2.dat
+Orientation Matrix:
+[[0.5784503,0.5344586,-0.6162380],[-0.7006069,0.7124392,-0.0397526],[0.4177860,0.4547355,0.7865561]]
+# Material : Ge
+# dd : 82.779
+# xcen : 1024.85
+# ycen : 1128.27
+# xbet : 0.42
+# xgam : 0.342
+# pixelsize : 0.0734
+# xpixelsize : 0.0734
+# ypixelsize : 0.0734
+# CCDLabel : sCMOS
+# framedim : (2018, 2016)
+# detectordiameter : 162.93332000000004
+# kf_direction : Z>0

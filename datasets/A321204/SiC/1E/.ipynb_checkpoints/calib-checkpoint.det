@@ -1,0 +1,19 @@
+82.77900, 1024.7700, 1128.1800, 0.4250000, 0.3420000, 0.07340000, 2018, 2016
+Sample-Detector distance(IM), xO, yO, angle1, angle2, pixelsize, dim1, dim2
+Calibration done with Ge at Wed Sep 25 13:49:38 2024 with LaueToolsGUI.py
+Experimental Data file: /home/esrf/bongiorn/notebooks_shared/SERGIOB/20240919 - a321204/SiC - different grain sizes/3C/calibration/RefGe_img_0001.dat
+Orientation Matrix:
+[[0.5141935,0.5759841,-0.6354899],[-0.7416782,0.6707106,0.0077933],[0.4307186,0.4673217,0.7720699]]
+# Material : Ge
+# dd : 82.779
+# xcen : 1024.77
+# ycen : 1128.18
+# xbet : 0.425
+# xgam : 0.342
+# pixelsize : 0.0734
+# xpixelsize : 0.0734
+# ypixelsize : 0.0734
+# CCDLabel : sCMOS
+# framedim : (2018, 2016)
+# detectordiameter : 162.93332000000004
+# kf_direction : Z>0
