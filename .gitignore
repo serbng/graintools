@@ -19,3 +19,6 @@ big_list1.txt
 #########################
 *.svg
 *.png
+
+__pycache__*
+.ipynb_checkpoints*
