@@ -172,19 +172,19 @@ def plot_indexed_pattern(peaks: dict, fontsize: int = 6, **kwargs):
     ax.set_aspect('equal')
     
 
-def peak_shift(xech: np.ndarray, yech: np.ndarray, 
-                 indexed_fileseries: file_parsing.FitFileSeries, 
-                 miller_index: str, 
-                 space: str = 'pixel',
-                 rel_pos: bool = False,
-                 size: tuple = (13, 5), **kwargs) -> tuple:
+def peak_shift(xech: np.ndarray, 
+               yech: np.ndarray, 
+               indexed_fileseries: file_parsing.FitFileSeries, 
+               miller_index: str, 
+               space: str = 'camera',
+               rel_pos: bool = False, **kwargs) -> tuple:
 
     fig, ax = plt.subplots(1,2)
     
     if size is not None:
         fig.set_size_inches(size[0], size[1])
     
-    if space == 'pixel':
+    if space == 'camera':
         data0 = indexed_fileseries.Xpos(miller_index).reshape(indexed_fileseries.nb_rows, indexed_fileseries.nb_cols)
         data1 = indexed_fileseries.Ypos(miller_index).reshape(indexed_fileseries.nb_rows, indexed_fileseries.nb_cols)
         
