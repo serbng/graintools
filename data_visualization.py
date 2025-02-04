@@ -2,9 +2,10 @@ import numpy as np
 import h5py
 from PIL import Image
 import matplotlib.pyplot as plt
+import matplotlib as mpl
 from mpl_toolkits.axes_grid1 import make_axes_locatable
 from scipy.optimize import curve_fit
-import file_parsing
+from file_parsing import DatFile, FitFile, FitFileSeries
 
 def __gaussian__(x, A, mu, sigma):
     return A * np.exp(- (x - mu)**2 / (2 * sigma**2))
@@ -22,70 +23,85 @@ def __gaussian__(x, A, mu, sigma):
 #    xech = ((xech - xech[0]) * 1e3).reshape(nb_rows,nb_cols)
 #    yech = ((yech - yech[0]) * 1e3).reshape(nb_rows,nb_cols)
 
-def format_table(headers: list, items: list, data: np.ndarray, width: int = None):
-    """Returns a properly formatted string that, when printed, displays a table with the specified headers, rows and filled with data."""
+def format_table(headers: list, 
+                 items: list, 
+                 data: np.ndarray, 
+                 width: int = None) -> str:
+    """Returns a properly formatted string that contains
+    ------------------------------------------------------------------
+    |            | headers[0] | headers[1] |     ...    | headers[m] |
+    ------------------------------------------------------------------
+    |  items[0]  |  data[0,0] |  data[0,1] |     ...    |  data[0,m] |
+    ------------------------------------------------------------------
+    |  items[1]  |  data[1,0] |  data[1,1] |     ...    |  data[1,m] |
+    ------------------------------------------------------------------
+    |     ...    |     ...    |     ...    |     ...    |     ...    |
+    ------------------------------------------------------------------
+    |  items[n]  |  data[n,0] |  data[n,1] |     ...    |  data[n,m] |
+    ------------------------------------------------------------------
+
+    Parameters
+    ----------
+    headers list[str]  : List with the names of the columns of the table
+    items   list[str]  : List with the names of the rows    of the table
+    data    np.ndarray : Array of shape (len(items), len(headers))
+    width   int        : Desired width of the cell of the table. If the 
+                         width specified is smaller than the minimum cell
+                         width necessary for correct display, this value
+                         is overwritten.
+    """
+    
+    # Check if the table can be printed in the first place
     rows = len(items)
     cols = len(headers)
     if data.shape != (rows, cols):
         raise(ValueError, f'data shape {data.shape} incompatible with headers {cols} x items {rows}')
     
-    # minimum header width for correct display
-    min_width = max([len(header) for header in headers])
+    # Find the minimum cell width for correct display
+    min_width = max(max([len(header) for header in headers]), 
+                    max([len(item) for item in items]))
+    
     if width is None or width < min_width:
         width = min_width
     
-    # the width of a column is width + 2 white spaces + 1 '|' character. At the end add 1 character for the final '|'
+    # The width of a column is width + 2 ' ' + 1 '|' character. 
+    # The total number of columns is given by the headers + 1
+    # to display the items
+    # At the end add 1 character for the final '|'.
     horizontal_line = "-"*((width + 3)*(cols + 1) + 1) + "\n"
     
-    # Format row with the titles of the columns
+    # Format header row with the titles of the columns
     header_string   = f"| {'':^{width}} "
     for header in headers:
         header_string += f"| {header:^{width}} "
     header_string += "|\n"
     
     # Start building the entire string
-    to_print = horizontal_line +  header_string + horizontal_line 
+    to_print = horizontal_line + header_string + horizontal_line 
     
     for i, row in enumerate(items):
         row_string = f"| {row:^{width}} "
+        
         for j in range(cols):
             row_string += f"| {data[i,j]:{width}.2f} "
+            
         row_string += "|\n"
         to_print += row_string + horizontal_line
     
     return to_print
-
-"""
-List of helper functions
-getmotors -> from h5<
-"""
-
-
-
-"""
-List of functions for data visualization
-- PlotImage                : plot data in .tif file
-- PlotPeakPos              : scatter plot of data in .dat or .cor file 
-- PlotIndexedPeakPos       : scatter data in .fit file (indexed peaks position)
-- PlotIndexedPeakPosWlabels: scatter data in .fit file (indexed peaks position) with hkl
-- PeakShiftMap             : 2D plot of X and Y position of a reflection with given 'h k l'
-- EulerAngles              : 
-- EulerAngles2D            : 
-- PlotStrainMap            : plot the 6 strain components for a scan
-"""
 
 def display_image(image_path: str, ROI: tuple = None, **kwargs) -> None:
     """Plot an image.
     
     Parameters
     ----------
-    image_path: full path to the image
-    ROI (tuple): specifies a subset of pixels inside the image to plot. The format is
-                 (x_position, y_position, x_boxsize, y_boxsize)
+    image_path str       : Full path to the image
+    ROI        tuple[int]: Subset of pixels inside the image to plot. The format is:
+                           (x_position, y_position, x_boxsize, y_boxsize)
     
     Keyword arguments
     ----------
-    kwargs: passed to the plotting function (matplotlib.pyplot.imshow)
+    kwargs: passed to matplotlib.pyplot.imshow
     """
     image_data = np.asarray(Image.open(image_path).getdata())
     
@@ -109,43 +125,85 @@ def display_image(image_path: str, ROI: tuple = None, **kwargs) -> None:
     ax.invert_yaxis()
     
 
-def plot_pattern(data_source, **kwargs) -> tuple:
+def plot_pattern(data_source, **kwargs):
     """Plot Laue pattern peak positions
     
     Parameters
     ----------
-    data_source: can either be full path to text file containing data of a Laue pattern or numpy.array (n, 2) 
+    data_source: Can be
+                 * Full path to .dat file 
+                 * DatFile object
+                 * numpy.ndarray (n, 2) containing (x, y) positions as coloumns
+                 
+    Keyword arguments
+    ----------
+    kwargs: passed to matplotlib.pyplot.scatter
     """
     if isinstance(data_source, str):
-        data = file_parsing.DatFile(data_source)
-        data_toplot = np.vstack((data.x_position, data.y_position)).T
+        data = DatFile(data_source)
+        peaks_data = np.vstack((data.x_position, 
+                                data.y_position)).T
+    elif isinstance(data_source, DatFile):
+        peaks_data = np.vstack((data_source.x_position, 
+                                data_source.y_position)).T
     elif isinstance(data_source, np.ndarray):
-        data_toplot = data_source
+        peaks_data = data_source
     else:
         raise(ValueError, f'Unrecognized data_source type. Type must be str or numpy.array, given {type(data_source)}')
         
-    ax = plt.gca()
-    ax.scatter(data_toplot[:,0], data_toplot[:,1], **kwargs)
-    ax.set_xlabel('X pixel')
-    ax.set_ylabel('Y pixel')
-    ax.set_aspect('equal')
-    ax.invert_yaxis()
-    print(f'Number of spots: {data_toplot.shape[0]}')
+    fig, axis = plt.subplots(figsize = (6,6))
+    axis.scatter(peaks_data[:,0], peaks_data[:,1], **kwargs)
+    axis.set_xlabel('X pixel')
+    axis.set_ylabel('Y pixel')
+    axis.set_aspect('equal')
+    axis.invert_yaxis()
+    print(f'Number of spots: {peaks_data.shape[0]}')
 
-def plot_indexed_pattern(peaks: dict, fontsize: int = 6, **kwargs):
-    ax = plt.gca()
+def plot_indexed_pattern(data_source, 
+                         axis = None, 
+                         fontsize: int = 6, **kwargs):
+    """Plot Laue pattern peak positions with corresponding [h,k,l] label
     
-    for key in peaks.keys():
-        idx_posx = float(peaks[key][7])
-        idx_posy = float(peaks[key][8])
+    Parameters
+    ----------
+    data_source: Can be
+                 * Full path to .fit file
+                 * FitFile object
+                 * Dictionary whose keys are in the form 'h k l' and values are the rows of
+                   the .fit file containing, in order
+                   spot_index intensity h k l 2theta Chi Xexp Yexp Energy GrainIndex PixDev
+                   
+    axis  matplotlib.axes.Axes: matplotlib axis onto which to plot. Defaults to None.
+    fontsize               int: font size of the labels.
+                   
+    Keyword arguments
+    ----------
+    kwargs: passed to matplotlib.pyplot.scatter
+    """
+    if axis is None:
+        fig, axis = plt.subplots(figsize=(6,6))
         
-        ax.scatter(idx_posx, idx_posy, **kwargs)
+    if isinstance(data_source, str):
+        ff = FitFile(data_source)
+        peaks_data = ff.peak
+    elif isinstance(data_source, FitFile):
+        peaks_data = data_source.peak
+    elif isinstance(data_source, dict):
+        peaks_data = data_source
+    else:
+        raise(TypeError, f'Unrecognized type of data_source. Expected either str, dict, FitFile. Given {type(data_source)}')
+    
+    for key in peaks_data.keys():
+        x_position = peaks_data[key][7]
+        y_position = peaks_data[key][8]
+        
+        axis.scatter(x_position, y_position, **kwargs)
         
         #TO DO: IMPROVE THE DECISION BASED ON THE FRAMESIZE FROM CCDlabel IN DICTLAUETOOLS
-        bottom_left_quadrant  = idx_posx <  1024 and idx_posy >= 1024
-        bottom_right_quadrant = idx_posx >= 1024 and idx_posy >= 1024
-        top_left_quadrant     = idx_posx <  1024 and idx_posy <  1024
-        top_right_quadrant    = idx_posx >= 1024 and idx_posy <  1024
+        bottom_left_quadrant  = x_position <  1024 and y_position >= 1024
+        bottom_right_quadrant = x_position >= 1024 and y_position >= 1024
+        top_left_quadrant     = x_position <  1024 and y_position <  1024
+        top_right_quadrant    = x_position >= 1024 and y_position <  1024
         
         xshift, yshift = 0, 0
         
@@ -166,158 +224,347 @@ def plot_indexed_pattern(peaks: dict, fontsize: int = 6, **kwargs):
             xshift =  5
             yshift = +5
         
-        ax.text(idx_posx + xshift, idx_posy + yshift, f'[{key}]', ha = ha, va = va, fontsize = fontsize)
-        #t.set_bbox(dict(facecolor='white', alpha=0, linewidth=0, boxstyle='square,pad=1'))
-    ax.invert_yaxis()
-    ax.set_aspect('equal')
-    
-
-def peak_shift(xech: np.ndarray, 
-               yech: np.ndarray, 
-               indexed_fileseries: file_parsing.FitFileSeries, 
-               miller_index: str, 
-               space: str = 'camera',
-               rel_pos: bool = False, **kwargs) -> tuple:
-
-    fig, ax = plt.subplots(1,2)
-    
-    if size is not None:
-        fig.set_size_inches(size[0], size[1])
-    
-    if space == 'camera':
-        data0 = indexed_fileseries.Xpos(miller_index).reshape(indexed_fileseries.nb_rows, indexed_fileseries.nb_cols)
-        data1 = indexed_fileseries.Ypos(miller_index).reshape(indexed_fileseries.nb_rows, indexed_fileseries.nb_cols)
+        axis.text(x_position + xshift, 
+                  y_position + yshift, 
+                  f'[{key}]', 
+                  ha = ha, va = va, fontsize = fontsize)
         
-        title0, title1 = 'X pixel', 'Y pixel'
+    axis.set_xlim(0,2016)
+    axis.set_ylim(0,2018)
+    axis.invert_yaxis()
+    axis.set_aspect('equal')
+    
+def number_indexed_spots(sample_x: np.ndarray, 
+                         sample_y: np.ndarray,
+                         ffs: FitFileSeries, 
+                         axis = None,
+                         reshape_order = 'C',
+                         **kwargs):
+    """Plot the number of indexed spots for all positions in a scan.
+    
+    Parameters
+    ----------
+    sample_x        np.ndarray: 2D mesh of the x positions of the xech motor
+    sample_x        np.ndarray: 2D mesh of the x positions of the yech motor
+    ffs          FitFileSeries: Objected containing the information of a folder of parsed .fit files
+    axis  matplotlib.axes.Axes: matplotlib axis onto which to plot. Defaults to None
+    reshape_order          str: Must be in {'C', 'F', 'A'}. Refer to numpy.reshape documentation. 
+                                Defaults to 'C'.
+                                Notes:
+                                The data extracted from the FitFileSeries object is reshaped to
+                                match the sample_x shape. This variable is passed to numpy.reshape
+                                to specify how to reshape it.
+                                https://numpy.org/doc/stable/reference/generated/numpy.reshape.html
+
+    Keyword arguments
+    ----------
+    kwargs: passed to matplotlib.pyplot.pcolormesh        
+    """
+    if axis is None:
+        fig, axis = plt.subplots(figsize = (5,5))
+        
+    data_shape = sample_x.shape
+    data = ffs.number_indexed_spots.reshape(data_shape, order = reshape_order)
+    
+    image = axis.pcolormesh(sample_x, sample_y, data, **kwargs)
+    divider = make_axes_locatable(axis)
+    cbar_ax = divider.append_axes('right', '5%', pad = 0.1)
+    plt.colorbar(image, cax = cbar_ax, orientation = 'vertical')
+
+    axis.set_xlabel('Position [µm]')
+    axis.set_ylabel('Position [µm]')
+    axis.set_aspect('equal')
+    axis.set_title('Number of indexed spots')
+    
+def mean_pixel_deviation(sample_x: np.ndarray, 
+                         sample_y: np.ndarray,
+                         ffs: FitFileSeries, 
+                         axis = None,
+                         reshape_order = 'C',
+                         **kwargs):
+    """Plot the mean pixel deviation for all positions in a scan.
+    
+    Parameters
+    ----------
+    sample_x        np.ndarray: 2D mesh of the x positions of the xech motor
+    sample_x        np.ndarray: 2D mesh of the x positions of the yech motor
+    ffs          FitFileSeries: Objected containing the information of a folder of parsed .fit files
+    axis  matplotlib.axes.Axes: matplotlib axis onto which to plot. Defaults to None
+    reshape_order          str: Must be in {'C', 'F', 'A'}. Refer to numpy.reshape documentation. 
+                                Defaults to 'C'.
+                                Notes:
+                                The data extracted from the FitFileSeries object is reshaped to
+                                match the sample_x shape. This variable is passed to numpy.reshape
+                                to specify how to reshape it.
+                                https://numpy.org/doc/stable/reference/generated/numpy.reshape.html
+
+    Keyword arguments
+    ----------
+    kwargs: passed to matplotlib.pyplot.pcolormesh        
+    """
+    if axis is None:
+        fig, axis = plt.subplots(figsize = (5,5))
+        
+    data_shape = sample_x.shape
+    data = ffs.mean_pixel_deviation.reshape(data_shape, order = reshape_order)
+    
+    image = axis.pcolormesh(sample_x, sample_y, data, **kwargs)
+    divider = make_axes_locatable(axis)
+    cbar_ax = divider.append_axes('right', '5%', pad = 0.1)
+    plt.colorbar(image, cax = cbar_ax, orientation = 'vertical')
+
+    axis.set_xlabel('Position [µm]')
+    axis.set_ylabel('Position [µm]')
+    axis.set_aspect('equal')
+    axis.set_title('Mean pixel deviation')
+        
+
+def peak_position(sample_x: np.ndarray, 
+                  sample_y: np.ndarray, 
+                  ffs: FitFileSeries, 
+                  miller_index: str, 
+                  space: str = 'camera',
+                  relative_position: bool = False,
+                  reshape_order = 'C',
+                  **kwargs) -> tuple:
+    """Plot the (x, y) peak position for a given [h,k,l] reflection throughout the scan. When in an
+    image the specified reflection is not found, no color is added.
+    
+    Parameters
+    ----------
+    sample_x        np.ndarray: 2D mesh of the x positions of the xech motor
+    sample_x        np.ndarray: 2D mesh of the x positions of the yech motor
+    ffs          FitFileSeries: Objected containing the information of a folder of parsed .fit files
+    miller_index           str: Miller index of the reflection, in the form 'h k l'.
+    space                  str: Must be in {'camera', 'twothetachi'}. Specifies whether to represent
+                                the peak position in the (x, y) camera plane or in the (2theta, chi)
+                                space. Defaults to 'camera'.
+    relative_position     bool: Remove the mean value from the data.
+    reshape_order          str: Must be in {'C', 'F', 'A'}. Refer to numpy.reshape documentation. 
+                                Defaults to 'C'.
+                                Notes:
+                                The data extracted from the FitFileSeries object is reshaped to
+                                match the sample_x shape. This variable is passed to numpy.reshape
+                                to specify how to reshape it.
+                                https://numpy.org/doc/stable/reference/generated/numpy.reshape.html
+
+    Keyword arguments
+    ----------
+    kwargs: passed to matplotlib.pyplot.pcolormesh        
+    """
+    fig, ax = plt.subplots(1,2, figsize = (9, 5))
+    
+    data_shape = sample_x.shape
+    if space == 'camera':
+        data0 = ffs.x_position(miller_index).reshape(data_shape, order = reshape_order)
+        data1 = ffs.y_position(miller_index).reshape(data_shape, order = reshape_order)
+        titles = ['X pixel', 'Y pixel']
         
     elif space == 'twothetachi':
-        data0 = indexed_fileseries.chi(miller_index).reshape(indexed_fileseries.nb_rows, indexed_fileseries.nb_cols)
-        data1 = indexed_fileseries.twotheta(miller_index).reshape(indexed_fileseries.nb_rows, indexed_fileseries.nb_cols)
-        
-        title0, title1 = 'chi', '2theta'
+        data0 = ffs.chi(   miller_index).reshape(data_shape)
+        data1 = ffs.ttheta(miller_index).reshape(data_shape)
+        titles = ['chi', '2theta']
     else:
         raise NameError("Invalid plot type. Accepted type arguments for 'space' are either 'pixel' or 'twothetachi'")
         
-    if rel_pos:
+    if relative_position:
         data0 -= np.nanmean(data0)
         data1 -= np.nanmean(data1)
         
-    for axis, data, title in zip(ax, [data0, data1], [title0, title1]):
-        im = axis.pcolormesh(xech, yech, data, **kwargs)
+    for axis, datum, title in zip(ax, [data0, data1], titles):
+        image = axis.pcolormesh(sample_x, sample_y, datum, **kwargs)
         axis.set_xlabel('Position [µm]')
         axis.set_ylabel('Position [µm]')
         axis.set_aspect('equal')
         axis.set_title(title)
         
-        # create axis just for colorbar to give it the same height of the plot 
-        cbarax = fig.add_axes([axis.get_position().x1 + 0.01, axis.get_position().y0, 0.025, axis.get_position().height])
-        fig.colorbar(im, cax=cbarax)
+        divider = make_axes_locatable(axis)
+        cbar_ax = divider.append_axes('right', '5%', pad = 0.1)
+        plt.colorbar(image, cax = cbar_ax, orientation = 'vertical')
 
-    fig.suptitle(f'Peak shift map of the [{miller_index}] spot')
-    
-    return fig, ax
+    fig.tight_layout()
 
-def PeakIntensityMap(xech: np.ndarray, yech: np.ndarray, 
-                 indexed_fileseries: file_parsing.FitFileSeries, 
-                 miller_index: str, 
-                 size: tuple = None, **kwargs) -> tuple:
+def peak_intensity(sample_x: np.ndarray, 
+                   sample_y: np.ndarray, 
+                   ffs: FitFileSeries, 
+                   miller_index: str, 
+                   reshape_order = 'C',
+                   **kwargs) -> tuple:
+    """Plot the intensity of a given [h,k,l] reflection throughout the scan. When in an image the
+    specified reflection is not found, no color is added.
     
-    fig, ax = plt.subplots()
-    if size is not None:
-        fig.set_size_inches(size[0], size[1])
+    Parameters
+    ----------
+    sample_x        np.ndarray: 2D mesh of the x positions of the xech motor
+    sample_x        np.ndarray: 2D mesh of the x positions of the yech motor
+    ffs          FitFileSeries: Objected containing the information of a folder of parsed .fit files
+    miller_index           str: Miller index of the reflection, in the form 'h k l'.
+    reshape_order          str: Must be in {'C', 'F', 'A'}. Refer to numpy.reshape documentation. 
+                                Defaults to 'C'.
+                                Notes:
+                                The data extracted from the FitFileSeries object is reshaped to
+                                match the sample_x shape. This variable is passed to numpy.reshape
+                                to specify how to reshape it.
+                                https://numpy.org/doc/stable/reference/generated/numpy.reshape.html
+
+    Keyword arguments
+    ----------
+    kwargs: passed to matplotlib.pyplot.pcolormesh        
+    """
+    fig, axis = plt.subplots(figsize = (5,5))
     
-    data = indexed_fileseries.intensity(miller_index).reshape(indexed_fileseries.nb_rows, indexed_fileseries.nb_cols)
+    data_shape = sample_x.shape
+    data = ffs.intensity(miller_index).reshape(data_shape, order = reshape_order)
     
-    im = ax.pcolormesh(xech, yech, data, **kwargs)
-    ax.set_xlabel('Position [µm]')
-    ax.set_ylabel('Position [µm]')
-    ax.set_aspect('equal')
-    ax.set_title(f'Intensity map of the [{miller_index}] peak')
+    image = axis.pcolormesh(sample_x, sample_y, data, **kwargs)
+    axis.set_xlabel('Position [µm]')
+    axis.set_ylabel('Position [µm]')
+    axis.set_aspect('equal')
+    axis.set_title(f'[{miller_index}] peak intensity')
     
-    # create axis just for colorbar to give it the same height of the plot 
-    cbarax = fig.add_axes([ax.get_position().x1 + 0.015, ax.get_position().y0, 0.025, ax.get_position().height])
-    fig.colorbar(im, cax=cbarax)
+    divider = make_axes_locatable(axis)
+    cbar_ax = divider.append_axes('right', '5%', pad = 0.1)
+    plt.colorbar(image, cax = cbar_ax, orientation = 'vertical')
     
+def euler_angles(ffs: FitFileSeries, **kwargs) -> tuple:
+    """Plot the Euler angles phi, theta, psi, of the crystal linearly along the scan.
     
-def EulerAngles(indexed_fileseries: file_parsing.FitFileSeries, size: tuple = (21,6), **kwargs) -> tuple:
-    fig, ax = plt.subplots(1,3)
-    if size is not None:
-        fig.set_size_inches(size[0], size[1])
+    Parameters
+    ----------
+    ffs          FitFileSeries: Objected containing the information of a folder of parsed .fit files
+    miller_index           str: Miller index of the reflection, in the form 'h k l'.
+
+    Keyword arguments
+    ----------
+    kwargs: passed to matplotlib.pyplot.scatter        
+    """
+    fig, axes = plt.subplots(1,3, figsize = (12, 4))
     
-    phi   = indexed_fileseries.EulerAngles[:,0]
-    theta = indexed_fileseries.EulerAngles[:,1]
-    psi   = indexed_fileseries.EulerAngles[:,2]
-    
+    data  = [ffs.euler_angles[:, i] for i in range(2)] 
     titles = ['Phi', 'Theta', 'Psi']
     
-    for axis, data, title in zip(ax, [phi, theta, psi], titles):
-        axis.scatter(np.arange(0, indexed_fileseries.nb_files), data, **kwargs)
+    for axis, datum, title in zip(axes, data, titles):
+        axis.scatter(np.arange(0, ffs.nb_files), datum, **kwargs)
         axis.set_xlabel('Image index')
         axis.set_ylabel(title)
     
-    fig.suptitle('Euler Angles')
+    fig.tight_layout()
     
-    return fig, ax
+    return fig, axes
 
-def EulerAngles2D(xech: np.ndarray, yech: np.ndarray, 
-                  indexed_fileseries: file_parsing.FitFileSeries, 
-                  size: tuple = (10,6), **kwargs) -> None:
+def euler_angles_2d(sample_x: np.ndarray, 
+                    sample_y: np.ndarray, 
+                    ffs: FitFileSeries, 
+                    reshape_order = 'C', 
+                    **kwargs):
+    """Plot the Euler angles phi, theta, psi, of the crystal along the scan.
     
-    fig, ax = plt.subplots(1,3)
-    if size is not None:
-        fig.set_size_inches(size[0], size[1])
+    Parameters
+    ----------
+    sample_x        np.ndarray: 2D mesh of the x positions of the xech motor
+    sample_x        np.ndarray: 2D mesh of the x positions of the yech motor
+    ffs          FitFileSeries: Objected containing the information of a folder of parsed .fit files
+    reshape_order          str: Must be in {'C', 'F', 'A'}. Refer to numpy.reshape documentation. 
+                                Defaults to 'C'.
+                                Notes:
+                                The data extracted from the FitFileSeries object is reshaped to
+                                match the sample_x shape. This variable is passed to numpy.reshape
+                                to specify how to reshape it.
+                                https://numpy.org/doc/stable/reference/generated/numpy.reshape.html
+
+    Keyword arguments
+    ----------
+    kwargs: passed to matplotlib.pyplot.pcolormesh        
+    """
+    fig, axes = plt.subplots(1,3, figsize = (12, 4))
     
-    phi   = indexed_fileseries.EulerAngles[:,0].reshape(indexed_fileseries.nb_rows, indexed_fileseries.nb_cols)
-    theta = indexed_fileseries.EulerAngles[:,1].reshape(indexed_fileseries.nb_rows, indexed_fileseries.nb_cols)
-    psi   = indexed_fileseries.EulerAngles[:,2].reshape(indexed_fileseries.nb_rows, indexed_fileseries.nb_cols)
-    
+    data_shape = sample_x.shape
+    data   = [ffs.euler_angles[:,i].reshape(data_shape, order = reshape_order) for i in range(3)] 
     titles = ['Phi', 'Theta', 'Psi']
     
-    for axis, data, title in zip(ax, [phi, theta, psi], titles):
-        im = axis.pcolormesh(xech, yech, data, **kwargs)
+    for axis, datum, title in zip(axes, data, titles):
+        image = axis.pcolormesh(sample_x, sample_y, datum, **kwargs)
         axis.set_xlabel('Position [µm]')
         axis.set_ylabel('Position [µm]')
         axis.set_aspect('equal')
         axis.set_title(title)
         
-        # create axis just for colorbar to give it the same height of the plot 
-        #cbarax = fig.add_axes([axis.get_position().x1 + 0.01, axis.get_position().y0, 0.025, axis.get_position().height])
-        fig.colorbar(im)#, cax=cbarax)
+        divider = make_axes_locatable(axis)
+        cbar_ax = divider.append_axes('right', '5%', pad = 0.1)
+        plt.colorbar(image, cax = cbar_ax, orientation = 'vertical')
     
     fig.suptitle('Euler Angles')
-    
-
+    fig.tight_layout()
 
 def strain_map(sample_x: np.ndarray, 
                sample_y: np.ndarray, 
-               strain_tensors: np.ndarray,
-               axes = None,
-               multiplier: float = 1e4, 
-               scale: str = 'default', **kwargs):
+               ffs: FitFileSeries,
+               multiplier:  float = 1e4, 
+               scale:         str = 'default',
+               reshape_order: str = 'C',
+               summary:      bool = False,
+               **kwargs):
+    """Plot the six strain components εxx, εyy, εzz, εxy, εxz, εyz.
     
-    normalized_strain = strain_tensors * multiplier
+    Parameters
+    ----------
+    sample_x        np.ndarray: 2D mesh of the x positions of the xech motor
+    sample_x        np.ndarray: 2D mesh of the x positions of the yech motor
+    ffs          FitFileSeries: Objected containing the information of a folder of parsed .fit files
+    multiplier           float: Value multiplied to each strain component. Defaults to 1e4
+    scale                  str: Must be in {'default', 'mean3sigma', 'uniform', 'other'}.
+                                * 'default'    lets matplotlib lets matplotlib decide the scales for
+                                               each plot: each plot will have a colorbar between its
+                                               minimum and maximum value.
+                                * 'mean3sigma' each plot will have a colorbar between mean - 3sigma
+                                               and mean + 3sigma.
+                                               The value 3 can be substituted with any value and is
+                                               parsed as a float. Example 'mean4.5sigma' will work.
+                                * 'uniform'    The same colorbar will be applied to all components.
+                                               the limits are between +- max(np.abs(components)).
+                                * 'other'      Custom values for the colorbar limits will be applied
+                                               to all plots. vmin and vmax kwargs must be provided.
+    reshape_order          str: Must be in {'C', 'F', 'A'}. Refer to numpy.reshape documentation. 
+                                Defaults to 'C'.
+                                Notes:
+                                The data extracted from the FitFileSeries object is reshaped to
+                                match the sample_x shape. This variable is passed to numpy.reshape
+                                to specify how to reshape it.
+                                https://numpy.org/doc/stable/reference/generated/numpy.reshape.html
+    summary               bool: Print a table summarizing some notable values for each component.
+                                (Mean, STD, Mean+3*STD, Mean-3*STD, Max, Min)
+                                
+    Keyword arguments
+    ----------
+    kwargs: passed to matplotlib.pyplot.pcolormesh        
+    """
+    
+    fig, axes = plt.subplots(2,3, figsize = (11, 6))
+    
+    normalized_strain = ffs.deviatoric_strain_crystal_frame * multiplier
     voigt_indices     = [(0,0), (1,1), (2,2), (0,1), (0,2), (1,2)]
     strain_components = [normalized_strain[:, index[0], index[1]] for index in voigt_indices]
     titles = ['ε$_{xx}$', 'ε$_{yy}$', 'ε$_{zz}$', 'ε$_{xy}$', 'ε$_{xz}$', 'ε$_{yz}$']
     
-    # Data to print
+    # indices of the xx, yy, zz, xy, xz, yz components in the flattened matrix
     indices = [0, 4, 8, 1, 2, 5]
     means    = np.nanmean(normalized_strain, axis = 0).flatten()[indices]
     std_devs = np.nanstd( normalized_strain, axis = 0).flatten()[indices]
     maxima   = np.nanmax( normalized_strain, axis = 0).flatten()[indices]
     minima   = np.nanmin( normalized_strain, axis = 0).flatten()[indices]
     
-    # Print table with strain component ranges
-    table_col  = ['µ', 'σ', 'µ - 3σ', 'µ + 3σ', 'Minimum', 'Maximum']
-    table_row  = ['ε_xx', 'ε_yy', 'ε_zz', 'ε_xy', 'ε_xz', 'ε_yz']
-    table_data = np.vstack((means, 
-                           std_devs, 
-                           means - 3*std_devs,
-                           means + 3*std_devs,
-                           minima,
-                           maxima)).T
-    
-    print(format_table(table_col, table_row, table_data))
+    if summary:
+        # Print table with strain components ranges
+        table_col  = ['µ', 'σ', 'µ - 3σ', 'µ + 3σ', 'Minimum', 'Maximum']
+        table_row  = ['ε_xx', 'ε_yy', 'ε_zz', 'ε_xy', 'ε_xz', 'ε_yz']
+        table_data = np.vstack((means, 
+                               std_devs, 
+                               means - 3*std_devs,
+                               means + 3*std_devs,
+                               minima,
+                               maxima)).T
+
+        print(format_table(table_col, table_row, table_data))
     
     if scale == 'default':
         plotvmax = np.repeat(None, 6)
@@ -345,16 +592,17 @@ def strain_map(sample_x: np.ndarray,
     else:
         raise Exception("scale must be in the list ['default', 'meanNsigma', 'uniform', 'other']")
     
-    if axes is None:
-        fig, axes = plt.subplots(2, 3, figsize = (13,6))
-    
     for axidx, data, title, plotmin, plotmax in zip(np.ndindex(axes.shape), 
                                                     strain_components, 
                                                     titles, 
                                                     plotvmin, 
                                                     plotvmax):
         
-        image = axes[axidx].pcolormesh(sample_x, sample_y, data.reshape(sample_x.shape), vmin = plotmin, vmax = plotmax, **kwargs)
+        image = axes[axidx].pcolormesh(sample_x, 
+                                       sample_y, 
+                                       data.reshape(sample_x.shape, order = reshape_order), 
+                                       vmin = plotmin, vmax = plotmax, **kwargs)
+        
         divider = make_axes_locatable(axes[axidx])
         cbar_ax = divider.append_axes('right', '5%', pad = 0.1)
         plt.colorbar(image, cax = cbar_ax, orientation = 'vertical')
@@ -364,32 +612,40 @@ def strain_map(sample_x: np.ndarray,
             axes[axidx].set_xlabel('Position [µm]')
         axes[axidx].set_title(title)
         axes[axidx].set_aspect('equal')
+        
+    fig.tight_layout()
+    
 
+def strain_histogram(ffs: FitFileSeries, 
+                     multiplier: float = 1e4,
+                     fit: bool = False, **kwargs):
+    """Plot the histogram of the six strain components εxx, εyy, εzz, εxy, εxz, εyz.
     
+    Parameters
+    ----------
+    ffs          FitFileSeries: Objected containing the information of a folder of parsed .fit files
+    multiplier           float: Value multiplied to each strain component. Defaults to 1e4
+    fit                   bool: Fit the histogram with a gaussian. The fit parameters will be printed
+                                as the title of each subplot.
     
-
-def StrainMapHistogram(indexed_fileseries: file_parsing.FitFileSeries, 
-                       multiplier: float = 1e4, 
-                       size: tuple = (18,10),
-                       fit: bool = False, **kwargs) -> tuple:
+    Keyword arguments
+    ----------
+    kwargs: passed to matplotlib.pyplot.hist   
+    """
     
-    exx = (indexed_fileseries.exx).reshape(indexed_fileseries.nb_files) * multiplier
-    eyy = (indexed_fileseries.eyy).reshape(indexed_fileseries.nb_files) * multiplier
-    ezz = (indexed_fileseries.ezz).reshape(indexed_fileseries.nb_files) * multiplier
-    exy = (indexed_fileseries.exy).reshape(indexed_fileseries.nb_files) * multiplier
-    exz = (indexed_fileseries.exz).reshape(indexed_fileseries.nb_files) * multiplier
-    eyz = (indexed_fileseries.eyz).reshape(indexed_fileseries.nb_files) * multiplier
+    normalized_strain = ffs.deviatoric_strain_crystal_frame * multiplier
+    voigt_indices     = [(0,0), (1,1), (2,2), (0,1), (0,2), (1,2)]
+    strain_components = [normalized_strain[:, index[0], index[1]] for index in voigt_indices]
     
-    strain  = [exx, eyy, ezz, exy, exz, eyz]
     xlabels = ['ε$_{xx}$', 'ε$_{yy}$', 'ε$_{zz}$', 'ε$_{xy}$', 'ε$_{xz}$', 'ε$_{yz}$']
     
-    fig, ax = plt.subplots(2, 3)
-    fig.subplots_adjust(hspace = 0.25, wspace = 0.2)
-    if size is not None:
-        fig.set_size_inches(size[0], size[1])
+    fig, axes = plt.subplots(2, 3, figsize = (11, 7))
     
-    for axidx, data, xlabel in zip(np.ndindex(ax.shape), strain, xlabels):
-        counts, bins, patches = ax[axidx].hist(data, **kwargs)
+    for axidx, data, xlabel in zip(np.ndindex(axes.shape), 
+                                   strain_components, 
+                                   xlabels):
+        
+        counts, bins, patches = axes[axidx].hist(data, **kwargs)
         
         if fit:       
             # Compute the bins centers. Used when evaluating the fitting function (__gaussian__)
@@ -398,86 +654,21 @@ def StrainMapHistogram(indexed_fileseries: file_parsing.FitFileSeries,
             fit_params, _ = curve_fit(__gaussian__, bin_centers, counts, p0 = (50, 0, 2))
             
             # Plot result
-            xlims = ax[axidx].get_xlim()
+            xlims = axes[axidx].get_xlim()
             xvals = np.linspace(xlims[0], xlims[1], 200)
             
-            ax[axidx].plot(xvals, __gaussian__(xvals, *fit_params), color = 'red', linewidth = 2)
-            ax[axidx].set_title(f'A = {fit_params[0]:.3f}, μ = {fit_params[1]:.3f}, σ = {fit_params[2]:.3f}')
+            axes[axidx].plot(xvals, __gaussian__(xvals, *fit_params), color = 'red', linewidth = 2)
+            axes[axidx].set_title(f'A = {fit_params[0]:.1f}, μ = {fit_params[1]:.2f}, σ = {fit_params[2]:.2f}')
     
-        ax[axidx].set_xlabel(xlabel)
-        ax[axidx].set_ylabel('Counts')
-        ax[axidx].xaxis.label.set_size(14)
+        axes[axidx].set_xlabel(xlabel)
+        if axidx[1] == 0:
+            axes[axidx].set_ylabel('Counts')
         
+    fig.tight_layout()
 
-    return fig, ax
-
-def LatticeParamsMap(xech: np.ndarray, yech: np.ndarray, indexed_fileseries: file_parsing.FitFileSeries, 
-              scale: str = 'default', size = (21,10), **kwargs) -> tuple:
+def LatticeParamsMap(xech: np.ndarray, 
+                     yech: np.ndarray, 
+                     ffs: FitFileSeries, **kwargs):
     
-    a = indexed_fileseries.a_prime
-    b = indexed_fileseries.a_prime
-    c = indexed_fileseries.a_prime
-    alpha = indexed_fileseries.a_prime
-    beta  = indexed_fileseries.a_prime
-    gamma = indexed_fileseries.a_prime
+    pass
     
-    if scale == 'default':
-        plotvmin = np.repeat(None, 6)
-        plotvmax = np.repeat(None, 6)
-    
-    elif scale == 'mean3sigma':
-        plotvmin = np.array([np.nanmean(exx) - 3*np.nanstd(exx),
-                             np.nanmean(eyy) - 3*np.nanstd(eyy),
-                             np.nanmean(ezz) - 3*np.nanstd(ezz),
-                             np.nanmean(exy) - 3*np.nanstd(exy),
-                             np.nanmean(exz) - 3*np.nanstd(exz),
-                             np.nanmean(eyz) - 3*np.nanstd(eyz)])
-        
-        plotvmax = np.array([np.nanmean(exx) + 3*np.nanstd(exx),
-                             np.nanmean(eyy) + 3*np.nanstd(eyy),
-                             np.nanmean(ezz) + 3*np.nanstd(ezz),
-                             np.nanmean(exy) + 3*np.nanstd(exy),
-                             np.nanmean(exz) + 3*np.nanstd(exz),
-                             np.nanmean(eyz) + 3*np.nanstd(eyz)])
-        
-    elif scale == 'uniform':
-        plotvmin = np.nanmin([np.nanmin(exx), np.nanmin(eyy), np.nanmin(ezz), np.nanmin(exy), np.nanmin(exz), np.nanmin(eyz)])
-        plotvmax = np.nanmax([np.nanmax(exx), np.nanmax(eyy), np.nanmax(ezz), np.nanmax(exy), np.nanmax(exz), np.nanmax(eyz)])
-        
-        plotvmax = np.max([np.abs(plotvmin), np.abs(plotvmax)])
-        plotvmin = - plotvmax
-        
-        plotvmin = np.repeat(plotvmin, 6)
-        plotvmax = np.repeat(plotvmax, 6)
-    
-    elif scale == 'other':
-        try:
-            plotvmin = kwargs.pop('vmin')
-            plotvmax = kwargs.pop('vmax')
-            
-            plotvmin = np.repeat(plotvmin, 6)
-            plotvmax = np.repeat(plotvmax, 6)
-        except KeyError:
-            raise KeyError("If you select scale = 'other' you must specify vmin and vmax")
-    
-    else:
-        raise Exception("scale must be in the list ['default', 'mean3sigma', 'uniform', 'other']")
-    
-    titles = ['ε$_{xx}$', 'ε$_{yy}$', 'ε$_{zz}$', 'ε$_{xy}$', 'ε$_{xz}$', 'ε$_{yz}$']
-    strain = [exx, eyy, ezz, exy, exz, eyz]
-    
-    fig, ax = plt.subplots(2, 3)
-    if size is not None:
-        fig.set_size_inches(size[0], size[1])
-    
-    for axidx, data, title, plotmin, plotmax in zip(np.ndindex(ax.shape), strain, titles, plotvmin, plotvmax):
-        im = ax[axidx].pcolormesh(xech, yech, data, vmin = plotmin, vmax = plotmax, **kwargs)
-        ax[axidx].set_xlabel('Position [µm]')
-        ax[axidx].set_ylabel('Position [µm]')
-        ax[axidx].set_title(title)
-        ax[axidx].set_aspect('equal')
-        ax[axidx].title.set_size(16)
-
-        plt.colorbar(im)
-    
-    return fig, ax

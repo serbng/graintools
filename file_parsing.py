@@ -838,7 +838,7 @@ class FitFileSeries:
         for file_index in range(self.nb_files):
             try:
                 peak_property[file_index] = (self.fitlist[file_index]).peak[miller_index][position]
-            except KeyError:
+            except (AttributeError, KeyError):
                 pass
         return peak_property
    

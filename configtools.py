@@ -16,6 +16,9 @@ def plot_style(style):
         return
     
     import matplotlib as mpl
+    #mpl.rcParams["font.family"] = "monospace"
+    #mpl.rcParams["font.monospace"] = ["FreeMono"]
+    
     if style == "jupyter_dark":
         mpl.style.use('dark_background')
         mpl.rcParams['figure.facecolor'] = '#111111'
@@ -56,3 +59,11 @@ def plot_style(style):
         
 def fetch_path(dataset, location):
     pass
+
+def working_directory(location: str = 'remote'):
+    if location == 'remote':
+        return '/gpfs/jazzy/data/bm32/inhouse/STAFF/SERGIOB/phd'
+    elif location == 'local':
+        return '/Users/sergio/Documents/phd'
+    else:
+        raise(ValueError, "Don't know this location. Available options are 'remote' or 'local'.")
