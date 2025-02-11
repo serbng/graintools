@@ -22,5 +22,6 @@ big_list1.txt
 
 __pycache__*
 .ipynb_checkpoints*
+*check_points.ipynb*
 
 *.DS_Store

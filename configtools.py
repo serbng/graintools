@@ -60,7 +60,7 @@ def plot_style(style):
 def fetch_path(dataset, location):
     pass
 
-def working_directory(location: str = 'remote'):
+def root_directory(location: str = 'remote'):
     if location == 'remote':
         return '/gpfs/jazzy/data/bm32/inhouse/STAFF/SERGIOB/phd'
     elif location == 'local':

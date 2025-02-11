@@ -309,7 +309,8 @@ class DatFileSeries:
             # criterion. Then keep only the closest one
             track_record = {}
             for spot in spots: #this will take a row at a time. neat! 
-                if norm(spot - position) < radius:
+                distance = norm(spot - position)
+                if distance < radius:
                     track_record[distance] = spot
                     
             try:
@@ -393,7 +394,7 @@ class FitFile:
     Functions:
     """
     
-    def __init__(self, filename: str):
+    def __init__(self, filename: str, verbose: bool = False):
         self.filename = filename
         
         try:
@@ -402,7 +403,8 @@ class FitFile:
                 self._read_file_body(file)
                 self._compute_reciprocal_space()
         except IOError:
-            print(f"Can't find the file \n{filename}")
+            if verbose:
+                print(f"Can't find the file \n{filename}")
         
     def _read_file_header(self, file):
         # Sample header
@@ -693,7 +695,7 @@ def create_fitfile_object(folderpath: str,
                           file_suffix: str = '_g0.fit'):
     
                 filename = f"{file_prefix}{file_index:0>{nbdigits_filename}d}{file_suffix}" 
-                return FitFile(os.path.join(folderpath, filename))
+                return FitFile(os.path.join(folderpath, filename), verbose = False)
 
 class FitFileSeries:
     

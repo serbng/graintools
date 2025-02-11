@@ -1,6 +1,6 @@
 import numpy as np
 import h5py
-from PIL import Image
+import fabio
 import matplotlib.pyplot as plt
 import matplotlib as mpl
 from mpl_toolkits.axes_grid1 import make_axes_locatable
@@ -90,6 +90,11 @@ def format_table(headers: list,
     
     return to_print
 
+def draw_colorbar(image, axis):
+    divider = make_axes_locatable(axis)
+    cbar_ax = divider.append_axes('right', '5%', pad = 0.1)
+    plt.colorbar(image, cax = cbar_ax, orientation = 'vertical')
+
 def display_image(image_path: str, ROI: tuple = None, **kwargs) -> None:
     """Plot an image.
     
@@ -103,7 +108,7 @@ def display_image(image_path: str, ROI: tuple = None, **kwargs) -> None:
     ----------
     kwargs: passed to matplotlib.pyplot.imshow
     """
-    image_data = np.asarray(Image.open(image_path).getdata())
+    image_data = fabio.open(image_path).data
     
     if ROI is not None:
         xindex1 = ROI[0] - (ROI[2] // 2)
@@ -111,19 +116,15 @@ def display_image(image_path: str, ROI: tuple = None, **kwargs) -> None:
         yindex1 = ROI[1] - (ROI[3] // 2)
         yindex2 = ROI[1] + (ROI[3] // 2)
                 
-        imdata = imdata[xindex1:xindex2, yindex1:yindex2]
+        imdata = image_data[xindex1:xindex2, yindex1:yindex2]
     
     ax = plt.gca()
-    image = ax.imshow(imdata, **kwargs)
-    divider = make_axes_locatable(ax)
-    cbar_ax = divider.append_axes('right', '5%', pad = 0.1)
-    plt.colorbar(image, cax = cbar_ax, orientation = 'vertical')
+    image = ax.imshow(image_data, **kwargs)
+    draw_colorbar(image, ax)
     ax.set_title(image_path.split('/')[-1])
     ax.set_xlabel('X pixel')
     ax.set_ylabel('Y pixel')
-    ax.set_aspect('equal')
-    ax.invert_yaxis()
-    
+    ax.set_aspect('equal')    
 
 def plot_pattern(data_source, **kwargs):
     """Plot Laue pattern peak positions
@@ -440,13 +441,14 @@ def euler_angles(ffs: FitFileSeries, **kwargs) -> tuple:
     """
     fig, axes = plt.subplots(1,3, figsize = (12, 4))
     
-    data  = [ffs.euler_angles[:, i] for i in range(2)] 
+    data  = [ffs.euler_angles[:, i] for i in range(3)] 
     titles = ['Phi', 'Theta', 'Psi']
     
     for axis, datum, title in zip(axes, data, titles):
         axis.scatter(np.arange(0, ffs.nb_files), datum, **kwargs)
         axis.set_xlabel('Image index')
-        axis.set_ylabel(title)
+        axis.set_ylabel('Angle [deg]')
+        axis.set_title(title)
     
     fig.tight_layout()
     
