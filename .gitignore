@@ -24,4 +24,4 @@ __pycache__*
 .ipynb_checkpoints*
 *check_points.ipynb*
 
-*.DS_Store
+*.DS_Store*
