@@ -11,7 +11,7 @@ def envsetup(location = 'remote'):
     sys.path.append(path)
     
 def plot_style(style):
-    if style not in ["jupyter_dark", "jupyter_light", "default", "atom_dark"]:
+    if style not in ["jupyter_dark", "jupyter_light", "default", "atom_dark", "jupyter_night"]:
         print("Don't know that style")
         return
     
@@ -23,7 +23,12 @@ def plot_style(style):
         mpl.style.use('dark_background')
         mpl.rcParams['figure.facecolor'] = '#111111'
         mpl.rcParams['axes.facecolor']   = '#FFFFFF'
-        
+
+    elif style == "jupyter_night":
+        mpl.style.use('dark_background')
+        mpl.rcParams['figure.facecolor'] = '#04080C'
+        mpl.rcParams['axes.facecolor']   = '#FFFFFF'
+    
     elif style in ["jupyter_light", "default"]:
         mpl.style.use('default')
         

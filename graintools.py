@@ -1,8 +1,8 @@
-from pandas import DataFrame
 import numpy as np
-from file_parsing import DatFileSeries
 import matplotlib.pyplot as plt
-from mpl_toolkits.axes_grid1 import make_axes_locatable
+from pandas import DataFrame
+from file_parsing import DatFileSeries
+from data_visualization import draw_colorbar
 
 def track_peak(dfs, peak_position: tuple, boxsizes: tuple):
     peak_x, peak_y = peak_position[0], peak_position[1]
@@ -153,9 +153,7 @@ class SpotFamily:
         ax.set_ylabel('sample position [µm]')
         ax.set_aspect('equal')
         if colorbar:
-            divider = make_axes_locatable(ax)
-            cbar_ax = divider.append_axes('right', '5%', pad = 0.1)
-            plt.colorbar(image, cax = cbar_ax, orientation = 'vertical')
+            draw_colorbar(image, ax)
                 
     #TODO create a function to remove the row
     

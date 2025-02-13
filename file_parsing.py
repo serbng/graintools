@@ -6,7 +6,6 @@ import time
 from tqdm.autonotebook import tqdm
 from numpy.linalg import norm
 
-
 def get_nbdigits_filename(nb_files: int) -> int:
     res_divis = nb_files
     remainder = 0
@@ -153,7 +152,7 @@ class DatFile:
 #                      PARSE DAT FILE SERIES                         #
 ######################################################################
 
-def create_datfile_object(folderpath: str,
+def _parse_datfile(folderpath: str,
                           file_index: int, 
                           nbdigits_filename: int,
                           file_prefix: str = 'img_', 
@@ -212,15 +211,15 @@ class DatFileSeries:
             nb_cpus = multiprocessing.cpu_count()
             print(f"Using {nb_cpus} cpus.")
             
-            datfile_object_args = zip(itertools.repeat(folderpath),
+            _parse_args = zip(itertools.repeat(folderpath),
                                       range(*file_indices),
                                       itertools.repeat(nbdigits_filename),
                                       itertools.repeat(file_prefix),
                                       itertools.repeat(file_suffix))
             
             with multiprocessing.Pool(nb_cpus) as pool:
-                self.datlist = pool.starmap(create_datfile_object,
-                                            tqdm(datfile_object_args, 
+                self.datlist = pool.starmap(_parse_datfile,
+                                            tqdm(_parse_args, 
                                                  total = len(range(*file_indices)),
                                                  desc  = 'Parsing dat files'),
                                             chunksize = 1)
@@ -238,11 +237,11 @@ class DatFileSeries:
 
             for file_index in tqdm(range(*file_indices), 
                                    desc  = 'Parsing dat files'):
-                datfile_object = create_datfile_object(folderpath,
-                                                       file_index,
-                                                       nbdigits_filename,
-                                                       file_prefix,
-                                                       file_suffix)
+                datfile_object = _parse_datfile(folderpath,
+                                                file_index,
+                                                nbdigits_filename,
+                                                file_prefix,
+                                                file_suffix)
                 
                 datfile_list.append(datfile_object)
             
@@ -688,11 +687,11 @@ class FitFile:
 #                      PARSE FIT FILE SERIES                         #
 ######################################################################
 
-def create_fitfile_object(folderpath: str,
-                          file_index: int, 
-                          nbdigits_filename: int,
-                          file_prefix: str = 'img_', 
-                          file_suffix: str = '_g0.fit'):
+def _parse_fitfile(folderpath: str,
+                   file_index: int, 
+                   nbdigits_filename: int,
+                   file_prefix: str = 'img_', 
+                   file_suffix: str = '_g0.fit'):
     
                 filename = f"{file_prefix}{file_index:0>{nbdigits_filename}d}{file_suffix}" 
                 return FitFile(os.path.join(folderpath, filename), verbose = False)
@@ -742,15 +741,15 @@ class FitFileSeries:
             nb_cpus = multiprocessing.cpu_count()
             print(f"Using {nb_cpus} cpus.")
             
-            fitfile_object_args = zip(itertools.repeat(folderpath),
+            _parse_args = zip(itertools.repeat(folderpath),
                                       range(*file_indices),
                                       itertools.repeat(nbdigits_filename),
                                       itertools.repeat(file_prefix),
                                       itertools.repeat(file_suffix))
             
             with multiprocessing.Pool(nb_cpus) as pool:
-                self.fitlist = pool.starmap(create_fitfile_object,
-                                            tqdm(fitfile_object_args, 
+                self.fitlist = pool.starmap(_parse_fitfile,
+                                            tqdm(_parse_args, 
                                                  total = len(range(*file_indices)),
                                                  desc  = 'Parsing fit files'),
                                             chunksize = 1)
@@ -768,13 +767,13 @@ class FitFileSeries:
 
             for file_index in tqdm(range(*file_indices), 
                                    desc  = 'Parsing fit files'):
-                fitfile_object = create_fitfile_object(folderpath,
-                                                       file_index,
-                                                       nbdigits_filename,
-                                                       file_prefix,
-                                                       file_suffix)
+                fitfile = _parse_fitfile(folderpath,
+                                         file_index,
+                                         nbdigits_filename,
+                                         file_prefix,
+                                         file_suffix)
                 
-                fitfile_list.append(fitfile_object)
+                fitfile_list.append(fitfile)
             
             self.fitlist = fitfile_list
 

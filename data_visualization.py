@@ -90,6 +90,9 @@ def format_table(headers: list,
     
     return to_print
 
+def mosaic(folder, rows, cols, position, boxsize):
+    pass
+
 def draw_colorbar(image, axis):
     divider = make_axes_locatable(axis)
     cbar_ax = divider.append_axes('right', '5%', pad = 0.1)
