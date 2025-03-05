@@ -3,7 +3,8 @@ import os
 import multiprocessing
 import itertools
 import time
-from tqdm.autonotebook import tqdm
+from tqdm import tqdm
+from configtools import _tqdm_kwargs
 from numpy.linalg import norm
 
 def get_nbdigits_filename(nb_files: int) -> int:
@@ -85,18 +86,39 @@ class DatFile:
             
         np.savetxt(filename, self.data_asarray, header = header, fmt = fmts)
     
-    def filterby(self, 
-                 mask: dict,
-                 return_fit_params: bool = False,
-                 overwrite: bool = False):
-        """Filter the peaks according to a given rule
+    def filterby(self, mask, return_fit_params=False, inplace=False):
+        """Filter the peaks according to a given rule(s). Only the peaks that match all the filters are returned.
 
-        Args:
-            attr (str): name of the attribute to filter by
-            rule (function): Function that specifies the criterion of the filtering. Should return a boolean!
-            filter_dict (dict): alternatively a dictionary can be specified where the key is the attribute and the value the rule to follow. If it is specified, attr and rule are ignored.
-            return_fit_params (bool, optional): whether to return all the dat file columns or just the positions of the peaks. Defaults to False.
-            overwrite (bool, optional): whether to overwrite the values of the attributes with the new ones. If False, the values that match the filtering rule are returned. Defaults to False.
+        Parameters
+        ----------
+        mask  dict: Contains (attribute_name [str], rule [func]) as (key, value) pairs. 
+                    The function needs to be applicable element-wise to numpy arrays and to return booleans.
+                    Examples:
+                    >>> df = DatFile(filepath)
+                    >>> mask = {'intensity': lambda x: x > 10000} 
+                    >>> df.filterby(mask)
+                    
+                    will return only the peaks with a fitted intensity larger than 10k.
+
+                    >>> df = DatFile(filepath)
+                    >>> def is_in_box(x, cen, side):
+                    ...     return (x > cen - side/2) & (x < cen + side/2)
+                    >>> mask = {'x_position': lambda x: is_in_box(x, 1000, 10),
+                    ...         'y_position': lambda x: is_in_box(x, 1000, 10)}
+                    >>> df.filterby(mask)
+                              
+                    will return the spots whose position is within a square centered at pixel (1000, 1000) with side 10
+                       
+                    If no key matches an attribute AttributeError is raised.
+                    If there is at least one key that matches an attribute, the others are ignored and the filtering is performed.
+                    
+        return_fit_params  bool: If False, only the peak positions are returned.
+        inplace            bool: If True the class will be overwritten with the filtered values, even if none are found.
+        
+        Return value
+        ----------
+        If overwrite is False, returns a pandas.DataFrame, eventually empty.
+        if overwrite is True, nothing is returned.
         """
         # Sir, if dictionary is empty, that's a no no
         if len(mask) < 1:
@@ -113,16 +135,16 @@ class DatFile:
             for to_remove in unused_masks:
                 print(f'Ignoring {to_remove}')
                 del mask[to_remove]
-
-        matching_indices = np.full((self.number_spots, ), True)
+        
+        # Initializing array with True
+        matching_indices = np.ones(self.number_spots, dtype=bool)
         for attr, rule in mask.items():
-            matching_indices = np.logical_and(matching_indices,
-                                              rule(getattr(self, attr)))
+            matching_indices &= rule(getattr(self, attr))
 
-        # If matching_indices is full of False, i.e. nothing matches
+        # If matching_indices is full of False, i.e. if nothing matches
         # write proper result and exit
         if not any(matching_indices):
-            if overwrite:
+            if inplace:
                 for attribute in self._columns:
                     setattr(self, attribute, np.NaN)
                 return
@@ -131,7 +153,7 @@ class DatFile:
                 return np.full(shape, np.NaN)
         
         # If I want to overwrite the attributes I take a shorter route
-        if overwrite:
+        if inplace:
             self.data_asarray = self.data_asarray[matching_indices, :]
             self.number_spots = self.data_asarray.shape[0]
             for attribute in self._columns:
@@ -221,7 +243,8 @@ class DatFileSeries:
                 self.datlist = pool.starmap(_parse_datfile,
                                             tqdm(_parse_args, 
                                                  total = len(range(*file_indices)),
-                                                 desc  = 'Parsing dat files'),
+                                                 desc  = 'Parsing dat files',
+                                                 **_tqdm_kwargs),
                                             chunksize = 1)
                 
             if not multiprocessing.active_children():
@@ -236,7 +259,8 @@ class DatFileSeries:
             datfile_list = []
 
             for file_index in tqdm(range(*file_indices), 
-                                   desc  = 'Parsing dat files'):
+                                   desc  = 'Parsing dat files',
+                                   **_tqdm_kwargs):
                 datfile_object = _parse_datfile(folderpath,
                                                 file_index,
                                                 nbdigits_filename,
@@ -299,7 +323,8 @@ class DatFileSeries:
         
         for dat_number, datfile in tqdm(enumerate(self.datlist),
                                         total = self.nb_files,
-                                        desc  = 'Progress'):
+                                        desc  = 'Progress',
+                                        **_tqdm_kwargs):
             
             # matrix with x_position, y_position as columns
             spots = np.vstack((datfile.x_position, datfile.y_position)).T    
@@ -751,7 +776,8 @@ class FitFileSeries:
                 self.fitlist = pool.starmap(_parse_fitfile,
                                             tqdm(_parse_args, 
                                                  total = len(range(*file_indices)),
-                                                 desc  = 'Parsing fit files'),
+                                                 desc  = 'Parsing fit files',
+                                                 **_tqdm_kwargs),
                                             chunksize = 1)
                 
             if not multiprocessing.active_children():
@@ -766,7 +792,8 @@ class FitFileSeries:
             fitfile_list = []
 
             for file_index in tqdm(range(*file_indices), 
-                                   desc  = 'Parsing fit files'):
+                                   desc  = 'Parsing fit files',
+                                   **_tqdm_kwargs):
                 fitfile = _parse_fitfile(folderpath,
                                          file_index,
                                          nbdigits_filename,

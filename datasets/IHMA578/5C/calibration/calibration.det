@@ -1,0 +1,19 @@
+83.35800, 1053.2500, 1128.5900, 0.0310000, 0.3270000, 0.07340000, 2018, 2016
+Sample-Detector distance(IM), xO, yO, angle1, angle2, pixelsize, dim1, dim2
+Calibration done with Ge at Tue Feb 18 10:33:26 2025 with LaueToolsGUI.py
+Experimental Data file: /home/esrf/bongiorn/BM32_STAFF/SERGIOB/phd/datasets/IHMA578/5C/calibration/Ge.dat
+Orientation Matrix:
+[[0.6480896,0.5447782,0.5321622],[-0.0111635,0.7054961,-0.7086259],[-0.7614822,0.4533123,0.4633063]]
+# Material : Ge
+# dd : 83.358
+# xcen : 1053.25
+# ycen : 1128.59
+# xbet : 0.031
+# xgam : 0.327
+# pixelsize : 0.0734
+# xpixelsize : 0.0734
+# ypixelsize : 0.0734
+# CCDLabel : sCMOS
+# framedim : (2018, 2016)
+# detectordiameter : 162.93332000000004
+# kf_direction : Z>0

@@ -129,7 +129,7 @@ def display_image(image_path: str, ROI: tuple = None, **kwargs) -> None:
     ax.set_ylabel('Y pixel')
     ax.set_aspect('equal')    
 
-def plot_pattern(data_source, **kwargs):
+def plot_pattern(data_source, axis=None, **kwargs):
     """Plot Laue pattern peak positions
     
     Parameters
@@ -154,8 +154,9 @@ def plot_pattern(data_source, **kwargs):
         peaks_data = data_source
     else:
         raise(ValueError, f'Unrecognized data_source type. Type must be str or numpy.array, given {type(data_source)}')
-        
-    fig, axis = plt.subplots(figsize = (6,6))
+    
+    if axis is None:
+        fig, axis = plt.subplots(figsize = (6,6))
     axis.scatter(peaks_data[:,0], peaks_data[:,1], **kwargs)
     axis.set_xlabel('X pixel')
     axis.set_ylabel('Y pixel')
@@ -231,7 +232,7 @@ def plot_indexed_pattern(data_source,
         axis.text(x_position + xshift, 
                   y_position + yshift, 
                   f'[{key}]', 
-                  ha = ha, va = va, fontsize = fontsize)
+                  ha = ha, va = va, fontsize = fontsize, color = kwargs.get('color', 'black'))
         
     axis.set_xlim(0,2016)
     axis.set_ylim(0,2018)
