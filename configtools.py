@@ -4,7 +4,7 @@ _tqdm_kwargs = {"ascii": False,
                 "bar_format": "{desc: <20}: {percentage:3.0f}%|{bar:20}| {n_fmt}/{total_fmt} [{elapsed}<{remaining}]",
                 "ncols": 80}
 
-def envsetup(location = 'remote'):
+def envsetup(location='remote'):
     esrf  = '/gpfs/jazzy/data/bm32/inhouse/STAFF/SERGIOB/phd/'
     local = '/Users/sergio/Documents/phd/'
     
@@ -72,7 +72,7 @@ def fetch_path(dataset, location):
 
 def root_directory(location: str = 'remote'):
     if location == 'remote':
-        return '/gpfs/jazzy/data/bm32/inhouse/STAFF/SERGIOB/phd'
+        return '/gpfs/jazzy/data/bm32/inhouse/STAFF/SERGIOB/github_repo'
     elif location == 'local':
         return '/Users/sergio/Documents/phd'
     else:

@@ -83,30 +83,35 @@ def to_binary_image(positions, shape):
 def remove_duplicates(arr, tol=0.1):
     """Go through the peak list arr and, for each peak position, remove the peaks whose manatthan distance is smaller than tol
     """   
-    total  = len(arr)
-    length = total-1
-
+    total  = len(arr)-1
+    
     t0 = time()
+    to_remove = []
     for i, (x, y) in enumerate(arr[:,:2]):
         to_print = f"Progress: {i: >6d}/{total: <6d}. "
+        if i in to_remove:
+            continue
+            
         indices  = (arr[:,0] < x+tol) & (arr[:,0] > x-tol) & (arr[:,1] > y-tol) &  (arr[:,1] < y+tol)
         indices  = np.where(indices == True)[0]
 
         if len(indices) <= 1:
             print(to_print, end = '\r')
             continue
-
-        arr = np.delete(arr, indices[1:], axis=0)
-        length = len(arr)
-        to_print += f"List length: {length: >6d}. "
+        
+        #arr = np.delete(arr, indices, axis=0)
+        # keep track of all indices that have been removed to skip searches for peaks already removed
+        to_remove.extend(indices[1:])
+        
+        to_print += f"Removing {len(to_remove): >6d} spots. "
         print(to_print, end = '\r')
-
+    
     t1 = time() - t0
     m = int(t1 // 60)
     s = int(t1  % 60)
     print(f"\nDone. It took {m}min(s) and {s}seconds.")
     
-    return arr
+    return np.delete(arr, to_remove, axis=0)
 
 
 def _largest_cc_label(stats):
@@ -159,6 +164,12 @@ def filter_by_length(families, length=100, inplace=True):
         
     if not inplace:
         return families
+    
+def filter_by_cc_area():
+    pass
+
+def filter_by_cc_aspect_ratio():
+    pass
 
 def filter_by_largest_cc_size(images, minsize=None, return_excluded=False):
     # If not specified, choose 1% of the image area
@@ -194,7 +205,7 @@ def size_difference(arr1, arr2):
     size1, size2 = np.count_nonzero(arr1), np.count_nonzero(arr2)
     return abs(size1 - size2)/max(size1, size2)
 
-def matching_parameters(images, precision=3, width=40):
+def matching_parameters(images, precision=3):
     size = len(images)
     dot_products = np.zeros((size, size))
     size_diffs   = np.zeros((size, size))
@@ -202,16 +213,15 @@ def matching_parameters(images, precision=3, width=40):
     for i, image1 in enumerate(images):
         for j, image2 in enumerate(images):
             dot_products[i,j] = dot_product_norm(image1, image2)
-            size_diffs[i,j]   = size_difference(image1, image2) 
+            size_diffs[i,j]   =  size_difference(image1, image2) 
+    
+   #width = width of the columns + white spaces + square brackets
+    width =  size*(precision+2)  +   (size-1)   + 2
     
     with np.printoptions(precision=precision):
-        print( "┌" +       "─"    * width+"┐")
-        print(f"│{'Dot products': ^{width}}│")
-        print( "└" +       "─"    * width+"┘")
+        print(f"┌{'─'*width}┐\n│{'Dot products': ^{width}}│\n└{'─'*width}┘")
         print(dot_products)
-        print( "┌" +             "─"      * width+"┐")
-        print(f"│{'Size differences [%]': ^{width}}│")
-        print( "└" +             "─"      * width+"┘")
+        print(f"┌{'─'*width}┐\n│{'Size differences [%]': ^{width}}│\n└{'─'*width}┘")
         print(size_diffs)
     
 def find_match(image1, image_stack, dprod=0.65, sdiff=0.25):
@@ -222,6 +232,27 @@ def find_match(image1, image_stack, dprod=0.65, sdiff=0.25):
         if dot_product_norm(image1, image2) > dprod:
             matching_indices.append(i)
     return matching_indices
+
+def remove_permutations(index_list):
+    """From a list of lists of indices, remove the lists that differ only by permutation of the elements.
+    
+    Parameters
+    ----------
+    index_list list[list[int]]: 
+    
+    Example
+    ----------
+    In [1]: a = [[1,2,3], [2,3,4], [5,6,7], [7,5,6], [3,1,2]]
+
+    In [2]: remove_permutations(a)
+    Out[2]: [[1, 2, 3], [2, 3, 4], [5, 6, 7]]
+    """
+    old_list = [set(index) for index in index_list]
+    new_list = [old_list[0]]
+    for index in old_list[1:]:
+        if index not in new_list:
+            new_list.append(index)
+    return [list(index) for index in new_list]
         
 def segment(images, min_gsize=None):
     image_size = images.shape[1] * images.shape[2]
@@ -241,8 +272,12 @@ def segment(images, min_gsize=None):
     images = np.delete(images, to_remove, axis=0)
     print(f"Done\nRejected {len(to_remove)} images")
         
+    print("Matching... ", end = '')
+    iterator = tqdm(zip(images, itertools.repeat(images)), total = len(images), desc = 'Progress', **ct._tqdm_kwargs)
     with mp.Pool(_nb_cpus) as pool:
-        pass
+        indices_list = pool.starmap(find_match, iterator, chunksize=1)
+    
+
     
         
 # ---------------------------------------------------------------------------- #
