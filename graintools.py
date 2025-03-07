@@ -116,7 +116,8 @@ def remove_duplicates(arr, tol=0.1):
 
 def _largest_cc_label(stats):
     """Return the label of the largest connected component, after the background. 
-    (It's not guaranteed that the largest has index 1)
+    (cv2.connectedComponentWithStats() does not guarantee that the largest component
+    has index 1)
     
     Parameters
     ----------
@@ -126,6 +127,7 @@ def _largest_cc_label(stats):
     Returns
     ----------
     label    np.int64: label value, i.e. the index of the row of the stats array
+                       corresponding to the largest connected component
     """
     # Order goes from smallest to largest. 
     # The background is expected to have the largest area, so the largest blob is the second last
@@ -147,6 +149,16 @@ def _get_cc(labeled_image, label):
     return np.where(labeled_image != label, 0, 1).astype(np.uint8)
 
 def get_largest_cc(image):
+    """Perform connected component analysis and return a binary image with the largest
+    component (after the background).
+
+    Parameters
+    ----------
+    image    np.ndarray: array with dtype np.uint8 containing image data
+
+    Returns:
+    out      np.ndarray: array with data of the largest connected component
+    """
     num_labels, labeled_image, stats, centroids = cv.connectedComponentsWithStats(image)
     return _get_cc(labeled_image, _largest_cc_label(stats))
     
@@ -189,6 +201,12 @@ def filter_by_largest_cc_size(images, minsize=None, return_excluded=False):
         return np.delete(images, to_remove, axis=0), images[to_remove]
     
     return np.delete(images, to_remove, axis=0)
+
+def filter_cc_area():
+    pass
+
+def filter_cc_aspect_ratio():
+    pass
 
 def dot_product_norm(arr1, arr2):
     """Normalized dot product of two binary images"""
