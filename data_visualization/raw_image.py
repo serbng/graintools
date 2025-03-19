@@ -1,0 +1,81 @@
+from ../generaltools import linear_chunks # for mosaic
+from _utils import draw_colorbar
+import fabio
+import numpy as np
+import matplotlib.pyplot as plt
+
+def display_image(data, roi=None, **kwargs):
+    """Plot an image.
+    
+    Parameters
+    ----------
+    image_path      [str]: Full path to the image
+    ROI        tuple[int]: Subset of pixels inside the image to plot. The format is:
+                           (x_position, y_position, x_boxsize, y_boxsize)
+    
+    Keyword arguments
+    ----------
+    kwargs: passed to matplotlib.pyplot.imshow
+    """
+    if isinstance(data, str):
+        image_data = fabio.open(image_path).data
+    if isinstance(data, np.ndarray):
+        image_data = data
+    else:
+        raise TypeError(
+            f"data type must be in \{str, np.ndarray\}. Got {type(data)}"
+        )
+    
+    if roi is not None:
+        xindex1 = ROI[0] - (ROI[2] // 2)
+        xindex2 = ROI[0] + (ROI[2] // 2)
+        yindex1 = ROI[1] - (ROI[3] // 2)
+        yindex2 = ROI[1] + (ROI[3] // 2)
+                
+        image_data = image_data[xindex1:xindex2, yindex1:yindex2]
+    
+    ax = plt.gca()
+    image = ax.imshow(image_data, **kwargs)
+    draw_colorbar(image, ax)
+    ax.set_title(image_path.split('/')[-1])
+    ax.set_xlabel('X pixel')
+    ax.set_ylabel('Y pixel')
+    ax.set_aspect('equal')
+    
+def build_mosaic(paths, num_rows, num_cols, roi_center, roi_boxsize, verbose=True):
+    x1 = int(roi_center[0] - roi_boxsize[0] // 2)
+    x2 = int(roi_center[0] + roi_boxsize[0] // 2)
+    y1 = int(roi_center[1] - roi_boxsize[1] // 2)
+    y2 = int(roi_center[1] + roi_boxsize[1] // 2)
+    row_indices = linear_chunks(num_rows * num_cols, num_cols)
+    # row_indices = linear_chunks(81 * 81, 81)
+    # row_indices
+    # [[   0,    1,    2,    3,    4, ...,   80],
+    #  [  81,   82,   83,   84,   85, ...,  161].
+    #  ...
+    #  [6479, 6480, 6481, 6482, 6483, ..., 6560]]
+    #Each row_indices contains the indices of the files corresponding to a row
+    mosaic_data = []
+    for row in chunks:
+        # I go through each column in the row, and I append a matrix with shape
+        # roi_boxsize[1], roi_boxsize[0] and I concatenate horizontally at the end
+        row_data = []
+        for image_index in row:
+            if verbose:
+                print(f'Opening image {paths[image_index]}', end='\r')
+                
+            image_data = fabio.open(paths[image_index]).data
+            # Cropping
+            image_data = image_data[x1:x2, y1:y2]
+            row_data.append(image_data)
+        row_data = np.hstack(row_data)
+        # Now row_data is a matrix containing the data of a row
+        # <-- len(row)*roi_boxsize[1] -->
+        # *-----*-----*   .....   *-----*  
+        # |     |     |           |     |  roi_boxsize[0]
+        # |     |     |           |     |  
+        # *-----*-----*   .....   *-----*  
+        # I append it to the overall mosaic_data
+        # and at the very end i concatenate vertically 
+        mosaic_data.append(row_data)
+    mosaic_data = np.vstack(mosaic_data)    
