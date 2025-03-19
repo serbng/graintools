@@ -489,6 +489,7 @@ class FitFile:
         "grainIndex": self._grain_index,
         "Mean Deviation(pixel)": self._mean_pixel_deviation,
         "spot_index intensity h k l 2theta Chi Xexp Yexp Energy GrainIndex PixDev": self._peaks_data,
+        "spot_index Intensity h k l pixDev energy(keV) Xexp Yexp 2theta_exp chi_exp Xtheo Ytheo 2theta_theo chi_theo Qx Qy Qz grainindex": self._peaks_data,
         "UB matrix in q= (UB) B0 G* ": self._UB,
         "B0 matrix in q= UB (B0) G*": self._B0,
         "UBB0 matrix in q= (UB B0) G* i.e. recip. basis vectors are columns in LT frame: astar = UBB0[:,0], bstar = UBB0[:,1], cstar = UBB0[:,2]. (abcstar as columns on xyzlab1, xlab1 = ui, ui = unit vector along incident beam)": self._UBB0,

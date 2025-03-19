@@ -119,7 +119,7 @@ def display_image(image_path: str, ROI: tuple = None, **kwargs) -> None:
         yindex1 = ROI[1] - (ROI[3] // 2)
         yindex2 = ROI[1] + (ROI[3] // 2)
                 
-        imdata = image_data[xindex1:xindex2, yindex1:yindex2]
+        image_data = image_data[xindex1:xindex2, yindex1:yindex2]
     
     ax = plt.gca()
     image = ax.imshow(image_data, **kwargs)

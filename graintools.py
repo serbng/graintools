@@ -81,7 +81,7 @@ def to_binary_image(positions, shape):
 
 
 def remove_duplicates(arr, tol=0.1):
-    """Go through the peak list arr and, for each peak position, remove the peaks whose manatthan distance is smaller than tol
+    """Go through the peak list arr and, for each peak position, remove the peaks whose manhattan distance is smaller than tol
     """   
     total  = len(arr)-1
     
@@ -112,6 +112,25 @@ def remove_duplicates(arr, tol=0.1):
     print(f"\nDone. It took {m}min(s) and {s}seconds.")
     
     return np.delete(arr, to_remove, axis=0)
+
+def remove_duplicates_np(peaklist, **kwargs):
+    x_position = peaklist[:,0]
+    y_position = peaklist[:,1]
+    nb_peaks   = len(peaklist)
+    
+    
+    
+    for x, y in zip(x_position, y_position):
+        indices = np.logical_and(np.isclose(x, np.ones(nb_peaks)*x, **kwargs),
+                                 np.isclose(y, np.ones(nb_peaks)*y, **kwargs))
+        if len(indices) <= 2:
+            continue
+        
+    
+        np.delete()
+    
+def build_LUT(df):
+    pass
 
 
 def _largest_cc_label(stats):
