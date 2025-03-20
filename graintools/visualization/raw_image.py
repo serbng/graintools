@@ -1,8 +1,8 @@
 import fabio
 import numpy as np
 import matplotlib.pyplot as plt
-from ..generaltools as linear_chunks # for mosaic
-from ._utils import draw_colorbar
+from graintools.utils.chunks import linear_chunks # for mosaic
+from graintools.visualization._utils import draw_colorbar
 
 def display_image(data, roi=None, **kwargs):
     """Plot an image.
@@ -18,7 +18,7 @@ def display_image(data, roi=None, **kwargs):
     kwargs: passed to matplotlib.pyplot.imshow
     """
     if isinstance(data, str):
-        image_data = fabio.open(image_path).data
+        image_data = fabio.open(data).data
     if isinstance(data, np.ndarray):
         image_data = data
     else:
@@ -27,17 +27,16 @@ def display_image(data, roi=None, **kwargs):
         )
     
     if roi is not None:
-        xindex1 = ROI[0] - (ROI[2] // 2)
-        xindex2 = ROI[0] + (ROI[2] // 2)
-        yindex1 = ROI[1] - (ROI[3] // 2)
-        yindex2 = ROI[1] + (ROI[3] // 2)
+        xindex1 = roi[0] - (roi[2] // 2)
+        xindex2 = roi[0] + (roi[2] // 2)
+        yindex1 = roi[1] - (roi[3] // 2)
+        yindex2 = roi[1] + (roi[3] // 2)
                 
         image_data = image_data[xindex1:xindex2, yindex1:yindex2]
     
     ax = plt.gca()
     image = ax.imshow(image_data, **kwargs)
     draw_colorbar(image, ax)
-    ax.set_title(image_path.split('/')[-1])
     ax.set_xlabel('X pixel')
     ax.set_ylabel('Y pixel')
     ax.set_aspect('equal')
@@ -47,7 +46,7 @@ def build_mosaic(paths, num_rows, num_cols, roi_center, roi_boxsize, verbose=Tru
     x2 = int(roi_center[0] + roi_boxsize[0] // 2)
     y1 = int(roi_center[1] - roi_boxsize[1] // 2)
     y2 = int(roi_center[1] + roi_boxsize[1] // 2)
-    row_indices = gt.linear_chunks(num_rows * num_cols, num_cols)
+    row_indices = linear_chunks(num_rows * num_cols, num_cols)
     # row_indices = linear_chunks(81 * 81, 81)
     # row_indices
     # [[   0,    1,    2,    3,    4, ...,   80],
@@ -56,7 +55,7 @@ def build_mosaic(paths, num_rows, num_cols, roi_center, roi_boxsize, verbose=Tru
     #  [6479, 6480, 6481, 6482, 6483, ..., 6560]]
     #Each row_indices contains the indices of the files corresponding to a row
     mosaic_data = []
-    for row in chunks:
+    for row in row_indices:
         # I go through each column in the row, and I append a matrix with shape
         # roi_boxsize[1], roi_boxsize[0] and I concatenate horizontally at the end
         row_data = []

@@ -4,7 +4,7 @@ import fabio
 import matplotlib.pyplot as plt
 import matplotlib as mpl
 from scipy.optimize import curve_fit
-from file_parsing import DatFile, FitFile, FitFileSeries
+from graintools.classes import PeakList, FitFile, FitFileSeries
 
 def __gaussian__(x, A, mu, sigma):
     return A * np.exp(- (x - mu)**2 / (2 * sigma**2))

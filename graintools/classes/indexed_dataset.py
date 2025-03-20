@@ -2,7 +2,7 @@ import numpy as np
 import multiprocess as mp
 #to_remove
 import itertools
-from FitFile import FitFile
+from graintools.classes import FitFile
 
 def _parse_fitfile(folderpath: str,
                    file_index: int, 
