@@ -1,5 +1,18 @@
 import numpy as np
-import os, shutil
+import os, sys, shutil
+
+_tqdm_kwargs = {"ascii": False,
+                "bar_format": "{desc: <20}: {percentage:3.0f}%|{bar:20}| {n_fmt}/{total_fmt} [{elapsed}<{remaining}]",
+                "ncols": 80}
+
+class HidePrint:
+    def __enter__(self):
+        self._original_stdout = sys.stdout
+        sys.stdout = open(os.devnull, 'w')
+
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        sys.stdout.close()
+        sys.stdout = self._original_stdout
 
 def clean_string(string: str, substrings: list):
     for substring in substrings:

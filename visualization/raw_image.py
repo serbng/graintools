@@ -1,7 +1,7 @@
 import fabio
 import numpy as np
 import matplotlib.pyplot as plt
-from ..generaltools import linear_chunks # for mosaic
+from ..generaltools as linear_chunks # for mosaic
 from ._utils import draw_colorbar
 
 def display_image(data, roi=None, **kwargs):
@@ -23,7 +23,7 @@ def display_image(data, roi=None, **kwargs):
         image_data = data
     else:
         raise TypeError(
-            f"data type must be in \{str, np.ndarray\}. Got {type(data)}"
+            "data type must be in {str, np.ndarray}." + f" Got {type(data)}"
         )
     
     if roi is not None:
@@ -47,7 +47,7 @@ def build_mosaic(paths, num_rows, num_cols, roi_center, roi_boxsize, verbose=Tru
     x2 = int(roi_center[0] + roi_boxsize[0] // 2)
     y1 = int(roi_center[1] - roi_boxsize[1] // 2)
     y2 = int(roi_center[1] + roi_boxsize[1] // 2)
-    row_indices = linear_chunks(num_rows * num_cols, num_cols)
+    row_indices = gt.linear_chunks(num_rows * num_cols, num_cols)
     # row_indices = linear_chunks(81 * 81, 81)
     # row_indices
     # [[   0,    1,    2,    3,    4, ...,   80],
