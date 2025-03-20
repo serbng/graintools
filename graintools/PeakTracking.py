@@ -3,14 +3,7 @@ import multiprocess as mp
 from sklearn.neighbors import KDTree
 from tqdm import tqdm
 
-def _linear_chunks(total, chunk_size):
-    indices = list(range(total))
-    chunks = []
-    for start in range(0, total, chunk_size):
-        end = min(start + chunk_size, total)
-        chunk = indices[start:end]
-        chunks.append(chunk)
-    return chunks
+from ..generaltools import linear_chunks
 
 def _build_kdtrees(dataset):
     kdtrees = []
@@ -80,7 +73,7 @@ def _track_chunk(LUT, chunk_indices, dataset, kdtrees, tolerance, use_intensity)
 
 def build_spot_families(dataset, LUT, tolerance=2.0, workers=4, chunk_size=1000, use_intensity=False):
     N = len(LUT)
-    chunks  = _linear_chunks(N, chunk_size)
+    chunks  = linear_chunks(N, chunk_size)
     kdtrees = _build_kdtrees(dataset)
     spot_families = [None] * N
     
@@ -146,7 +139,7 @@ def _track_chunk_np(LUT, chunk_indices, dataset, tolerance, use_intensity):
 
 def build_spot_families_np(dataset, LUT, tolerance, workers=4, chunk_size=1000, use_intensity=False):
     N = len(LUT)
-    chunks = _linear_chunks(N, chunk_size)
+    chunks = linear_chunks(N, chunk_size)
     spot_families = [None] * N
     
     def _worker_function(chunk):

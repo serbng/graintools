@@ -1,8 +1,8 @@
-from ../generaltools import linear_chunks # for mosaic
-from _utils import draw_colorbar
 import fabio
 import numpy as np
 import matplotlib.pyplot as plt
+from ..generaltools import linear_chunks # for mosaic
+from ._utils import draw_colorbar
 
 def display_image(data, roi=None, **kwargs):
     """Plot an image.

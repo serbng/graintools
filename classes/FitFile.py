@@ -1,6 +1,6 @@
 import numpy as np
 
-from ../generaltools import clean_string, remove_newline
+from ..generaltools import clean_string, remove_newline
 character_list = ["[", "]", "\n", "#"]
 
 class FitFile:
