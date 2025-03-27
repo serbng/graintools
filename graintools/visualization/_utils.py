@@ -5,11 +5,12 @@ from mpl_toolkits.axes_grid1 import make_axes_locatable
 def normalized_colorbar_ticks(): 
     pass
 
-def sci_notation_colorbar_ticks(): 
-    pass
-    
+def sci_notation_colorbar_ticks():
+    fmt = matplotlib.ticker.ScalarFormatter(useMathText=True)
+    fmt.set_powerlimits((0, 0))
+    return fmt # to use add **kwarg in draw_colorbar(format = sci_notation_colorbar_ticks()):  
 
-def draw_colorbar(image, width=5, pad=0.1, **kwargs):
+def draw_colorbar(image, width=5, pad=0.1, sci_notation=False, **kwargs):
     """
     Make colorbars with the same width for a given image
     
@@ -23,8 +24,11 @@ def draw_colorbar(image, width=5, pad=0.1, **kwargs):
     axis = image.axes
     divider = make_axes_locatable(axis)
     cbar_ax = divider.append_axes('right', f'{width}%', pad = pad)
-    colorbar(image, cax = cbar_ax, orientation = 'vertical', **kwargs)
-
+   
+    colorbar(image, cax = cbar_ax, orientation = 'vertical',
+                        format = sci_notation_colorbar_ticks() if sci_notation else None, 
+                        **kwargs)
+    
 
 def apply_filters(data, filters):
     """
