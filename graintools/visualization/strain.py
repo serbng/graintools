@@ -116,7 +116,7 @@ def strain_map(sample_x: np.ndarray,
                                        data.reshape(sample_x.shape, order = reshape_order), 
                                        vmin = plotmin, vmax = plotmax, **kwargs)
         
-        draw_colorbar(image, axes[axidx])
+        draw_colorbar(image)
         if axidx[1] == 0:
             axes[axidx].set_ylabel('Position [µm]')
         if axidx[0] == axes.shape[0] - 1:
