@@ -1,8 +1,11 @@
+import os
 import numpy as np
 import multiprocess as mp
 #to_remove
 import itertools
+from tqdm import tqdm
 from graintools.classes import FitFile
+from graintools.utils import tqdm_kwargs
 
 def _parse_fitfile(folderpath: str,
                    file_index: int, 
@@ -55,7 +58,7 @@ class FitFileSeries:
         ###################################
         
         if use_multiprocessing:
-            nb_cpus = multiprocessing.cpu_count()
+            nb_cpus = mp.cpu_count()
             print(f"Using {nb_cpus} cpus.")
             
             _parse_args = zip(itertools.repeat(folderpath),
@@ -64,15 +67,15 @@ class FitFileSeries:
                                       itertools.repeat(file_prefix),
                                       itertools.repeat(file_suffix))
             
-            with multiprocessing.Pool(nb_cpus) as pool:
+            with mp.Pool(nb_cpus) as pool:
                 self.fitlist = pool.starmap(_parse_fitfile,
                                             tqdm(_parse_args, 
                                                  total = len(range(*file_indices)),
                                                  desc  = 'Parsing fit files',
-                                                 **_tqdm_kwargs),
+                                                 **tqdm_kwargs),
                                             chunksize = 1)
                 
-            if not multiprocessing.active_children():
+            if not mp.active_children():
                 print("Done!")
                 
         ###################################
@@ -85,7 +88,7 @@ class FitFileSeries:
 
             for file_index in tqdm(range(*file_indices), 
                                    desc  = 'Parsing fit files',
-                                   **_tqdm_kwargs):
+                                   **tqdm_kwargs):
                 fitfile = _parse_fitfile(folderpath,
                                          file_index,
                                          nbdigits_filename,

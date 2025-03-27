@@ -61,12 +61,15 @@ def build_mosaic(paths, num_rows, num_cols, roi_center, roi_boxsize, verbose=Tru
         # roi_boxsize[1], roi_boxsize[0] and I concatenate horizontally at the end
         row_data = []
         for image_index in row:
-            if verbose:
-                print(f'Opening image {paths[image_index]}', end='\r')
-            try:    
-                image_data = fabio.open(paths[image_index]).data
-                # Cropping
-                image_data = image_data[x1:x2, y1:y2]
+            try:
+                if verbose:
+                    print(f'Opening image {paths[image_index]}', end='\r')
+                try:
+                    image_data = fabio.open(paths[image_index]).data
+                    # Cropping
+                    image_data = image_data[x1:x2, y1:y2]
+                except IOError:
+                    image_data = np.zeros(roi_boxsize)
             except IndexError:
                 image_data = np.zeros(roi_boxsize)
                 

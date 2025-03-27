@@ -1,6 +1,13 @@
 import matplotlib.pyplot as plt
 import numpy as np
+from scipy.optimize import curve_fit
+
 from graintools.visualization._utils import draw_colorbar
+from graintools.classes import FitFileSeries
+from graintools.utils.text import tabular_data
+
+def __gaussian__(x, A, mu, sigma):
+    return A * np.exp(- (x - mu)**2 / (2 * sigma**2))
 
 def strain_map(sample_x: np.ndarray, 
                sample_y: np.ndarray, 
@@ -70,7 +77,7 @@ def strain_map(sample_x: np.ndarray,
                                minima,
                                maxima)).T
 
-        print(format_table(table_col, table_row, table_data))
+        print(tabular_data(table_col, table_row, table_data))
     
     if scale == 'default':
         plotvmax = np.repeat(None, 6)
@@ -109,7 +116,7 @@ def strain_map(sample_x: np.ndarray,
                                        data.reshape(sample_x.shape, order = reshape_order), 
                                        vmin = plotmin, vmax = plotmax, **kwargs)
         
-        draw_colorbar(image, axes[axidx]ß)
+        draw_colorbar(image, axes[axidx])
         if axidx[1] == 0:
             axes[axidx].set_ylabel('Position [µm]')
         if axidx[0] == axes.shape[0] - 1:

@@ -79,7 +79,9 @@ def plot_pattern(data_source, axis=None, **kwargs):
     elif isinstance(data_source, np.ndarray):
         peaks_data = data_source
     else:
-        raise(ValueError, f'Unrecognized data_source type. Type must be str or numpy.array, given {type(data_source)}')
+        raise ValueError(
+            f'Unrecognized data_source type. Type must be str or numpy.array, given {type(data_source)}'
+            )
     
     if axis is None:
         fig, axis = plt.subplots(figsize = (6,6))
