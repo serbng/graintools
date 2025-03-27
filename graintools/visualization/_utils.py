@@ -23,7 +23,6 @@ def apply_style(style):
         print("Don't know that style")
         return
     
-    
     #mpl.rcParams["font.family"] = "monospace"
     #mpl.rcParams["font.monospace"] = ["FreeMono"]
     

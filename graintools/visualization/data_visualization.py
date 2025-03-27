@@ -4,7 +4,9 @@ import fabio
 import matplotlib.pyplot as plt
 import matplotlib as mpl
 from scipy.optimize import curve_fit
+
 from graintools.classes import PeakList, FitFile, FitFileSeries
+from ._utils import draw_colorbar
 
 def __gaussian__(x, A, mu, sigma):
     return A * np.exp(- (x - mu)**2 / (2 * sigma**2))
@@ -21,11 +23,6 @@ def __gaussian__(x, A, mu, sigma):
 #    
 #    xech = ((xech - xech[0]) * 1e3).reshape(nb_rows,nb_cols)
 #    yech = ((yech - yech[0]) * 1e3).reshape(nb_rows,nb_cols)
-
-def mosaic(folder, rows, cols, position, boxsize):
-    pass
-
-
 
 def display_image(image_path: str, ROI: tuple = None, **kwargs) -> None:
     """Plot an image.
@@ -73,10 +70,10 @@ def plot_pattern(data_source, axis=None, **kwargs):
     kwargs: passed to matplotlib.pyplot.scatter
     """
     if isinstance(data_source, str):
-        data = DatFile(data_source)
+        data = PeakList(data_source)
         peaks_data = np.vstack((data.x_position, 
                                 data.y_position)).T
-    elif isinstance(data_source, DatFile):
+    elif isinstance(data_source, PeakList):
         peaks_data = np.vstack((data_source.x_position, 
                                 data_source.y_position)).T
     elif isinstance(data_source, np.ndarray):
@@ -201,9 +198,7 @@ def number_indexed_spots(sample_x: np.ndarray,
     data = ffs.number_indexed_spots.reshape(data_shape, order = reshape_order)
     
     image = axis.pcolormesh(sample_x, sample_y, data, **kwargs)
-    divider = make_axes_locatable(axis)
-    cbar_ax = divider.append_axes('right', '5%', pad = 0.1)
-    plt.colorbar(image, cax = cbar_ax, orientation = 'vertical')
+    draw_colorbar(image, axis)
 
     axis.set_xlabel('Position [µm]')
     axis.set_ylabel('Position [µm]')

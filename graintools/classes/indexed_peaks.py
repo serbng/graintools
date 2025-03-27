@@ -358,5 +358,5 @@ class FitFile:
             h, k, l = [int(index) for index in indices.split()]
             
             print(f"[{h:3d}, {k:3d}, {l:3d}] ", end = "")
-            if element_number % (nb_cols - 1) == 0:
+            if element_number!=0 and element_number % (nb_cols-1) == 0:
                 print()

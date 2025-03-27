@@ -27,12 +27,12 @@ def display_image(data, roi=None, **kwargs):
         )
     
     if roi is not None:
-        xindex1 = roi[0] - (roi[2] // 2)
-        xindex2 = roi[0] + (roi[2] // 2)
-        yindex1 = roi[1] - (roi[3] // 2)
-        yindex2 = roi[1] + (roi[3] // 2)
+        y1 = roi[0] - (roi[2] // 2)
+        y2 = roi[0] + (roi[2] // 2)
+        x1 = roi[1] - (roi[3] // 2)
+        x2 = roi[1] + (roi[3] // 2)
                 
-        image_data = image_data[xindex1:xindex2, yindex1:yindex2]
+        image_data = image_data[x1:x2, y1:y2]
     
     ax = plt.gca()
     image = ax.imshow(image_data, **kwargs)
@@ -42,11 +42,12 @@ def display_image(data, roi=None, **kwargs):
     ax.set_aspect('equal')
     
 def build_mosaic(paths, num_rows, num_cols, roi_center, roi_boxsize, verbose=True):
-    x1 = int(roi_center[0] - roi_boxsize[0] // 2)
-    x2 = int(roi_center[0] + roi_boxsize[0] // 2)
-    y1 = int(roi_center[1] - roi_boxsize[1] // 2)
-    y2 = int(roi_center[1] + roi_boxsize[1] // 2)
+    y1 = int(roi_center[0] - roi_boxsize[0] // 2)
+    y2 = int(roi_center[0] + roi_boxsize[0] // 2)
+    x1 = int(roi_center[1] - roi_boxsize[1] // 2)
+    x2 = int(roi_center[1] + roi_boxsize[1] // 2)
     row_indices = linear_chunks(num_rows * num_cols, num_cols)
+    # Ex.:
     # row_indices = linear_chunks(81 * 81, 81)
     # row_indices
     # [[   0,    1,    2,    3,    4, ...,   80],
@@ -62,10 +63,13 @@ def build_mosaic(paths, num_rows, num_cols, roi_center, roi_boxsize, verbose=Tru
         for image_index in row:
             if verbose:
                 print(f'Opening image {paths[image_index]}', end='\r')
+            try:    
+                image_data = fabio.open(paths[image_index]).data
+                # Cropping
+                image_data = image_data[x1:x2, y1:y2]
+            except IndexError:
+                image_data = np.zeros(roi_boxsize)
                 
-            image_data = fabio.open(paths[image_index]).data
-            # Cropping
-            image_data = image_data[x1:x2, y1:y2]
             row_data.append(image_data)
         row_data = np.hstack(row_data)
         # Now row_data is a matrix containing the data of a row
@@ -77,4 +81,5 @@ def build_mosaic(paths, num_rows, num_cols, roi_center, roi_boxsize, verbose=Tru
         # I append it to the overall mosaic_data
         # and at the very end i concatenate vertically 
         mosaic_data.append(row_data)
-    mosaic_data = np.vstack(mosaic_data)    
+    
+    return np.vstack(mosaic_data)    
