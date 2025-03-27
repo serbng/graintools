@@ -2,7 +2,14 @@ import matplotlib as mpl
 from matplotlib.pyplot import colorbar
 from mpl_toolkits.axes_grid1 import make_axes_locatable
 
-def draw_colorbar(image, axis):
+def normalized_colorbar_ticks(): 
+    pass
+
+def sci_notation_colorbar_ticks(): 
+    pass
+    
+
+def draw_colorbar(image, width=5, pad=0.1, **kwargs):
     """
     Make colorbars with the same width for a given image
     
@@ -13,10 +20,32 @@ def draw_colorbar(image, axis):
                                            that supports a colorbar
     axis           [matplotlib.axes.Axes]: where the plot is located
     """
+    axis = image.axes
     divider = make_axes_locatable(axis)
-    cbar_ax = divider.append_axes('right', '5%', pad = 0.1)
-    colorbar(image, cax = cbar_ax, orientation = 'vertical')
-    
+    cbar_ax = divider.append_axes('right', f'{width}%', pad = pad)
+    colorbar(image, cax = cbar_ax, orientation = 'vertical', **kwargs)
+
+
+def apply_filters(data, filters):
+    """
+    Applies filters to the data, setting values to np.nan 
+    if they do not meet the specified condition.
+
+    Parameters:
+        data (array-like): Array of data to be filtered.
+        filters (tuple): A tuple containing:
+            - A list or array of numbers to evaluate.
+            - A threshold value for filtering.
+
+    Returns:
+        np.ndarray: Array with filtered values set to np.nan.
+    """
+    if filters is None:
+        return data  # Return data unchanged if no filters are provided.
+
+    condition, threshold = filters    
+    data = np.where(condition < threshold, np.nan, data)
+    return data
 
 def apply_style(style):
     if style not in ["jupyter_dark", "jupyter_light", "default", "atom_dark", "jupyter_night"]:
