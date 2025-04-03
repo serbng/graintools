@@ -18,11 +18,13 @@ def remove_duplicates(peaklist, tol=0.5):
     if len(peaklist) == 0:
         return peaklist
     
-    tree = KDTree(peaklist[:,:2])
+    peak_positions = peaklist[:,:2]
+    
+    tree = KDTree(peak_positions)
     used = np.zeros(len(peaklist), dtype=bool)
     unique_positions = []
     
-    for i, peak in enumerate(peaklist):
+    for i, peak in enumerate(peak_positions):
         if used[i]:
             continue
         idx = tree.query_radius(peak.reshape(1,-1), r=tol)
