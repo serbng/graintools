@@ -1,10 +1,39 @@
-# To insert a function to remove duplicates
+# To insert a function to remove duplicates OK
 # To insert a function to merge two peaklists
 # To insert a function for data_for_local_maxima given list of peaks
+import numpy as np
+from sklearn.neighbors import KDTree
 
 import os, shutil
 # ----------------------------------------------------------------------
 # NEEDS FIXING!!!
+
+def remove_duplicates(peaklist, tol=0.5):
+    """_summary_
+
+    Args:
+        peaklist (_type_): _description_
+        tol (float, optional): _description_. Defaults to 0.5.
+    """
+    if len(peaklist) == 0:
+        return peaklist
+    
+    tree = KDTree(peaklist[:,:2])
+    used = np.zeros(len(peaklist), dtype=bool)
+    unique_positions = []
+    
+    for i, peak in enumerate(peaklist):
+        if used[i]:
+            continue
+        idx = tree.query_radius(peak.reshape(1,-1), r=tol)
+        neighbors = idx[0]
+        used[neighbors] = True
+        
+        chosen_index = neighbors[0]
+        unique_positions.append(peaklist[chosen_index, :])
+    
+    return np.array(unique_positions)
+
 
 def convertidx_position_to_file(position_index: list, scan_shape: tuple):
     #position index should be an array
