@@ -1,5 +1,10 @@
+# To insert a function to remove duplicates
+# To insert a function to merge two peaklists
+# To insert a function for data_for_local_maxima given list of peaks
+
 import os, shutil
 # ----------------------------------------------------------------------
+# NEEDS FIXING!!!
 
 def convertidx_position_to_file(position_index: list, scan_shape: tuple):
     #position index should be an array

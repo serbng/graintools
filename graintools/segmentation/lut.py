@@ -3,7 +3,7 @@ import multiprocess as mp
 from sklearn.neighbors import KDTree
 from tqdm import tqdm
 
-from graintools.utils.chunks import linear_chunks, grid_chunks
+from graintools.utils import linear_chunks, grid_chunks
 
 def _remove_duplicates(peak_positions, tolerance=1.0):
     """

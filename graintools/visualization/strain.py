@@ -1,10 +1,11 @@
-import matplotlib.pyplot as plt
 import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib.colors import TwoSlopeNorm
 from scipy.optimize import curve_fit
 
 from graintools.visualization._utils import draw_colorbar
 from graintools.classes import FitFileSeries
-from graintools.utils.text import tabular_data
+from graintools.utils import tabular_data
 
 def __gaussian__(x, A, mu, sigma):
     return A * np.exp(- (x - mu)**2 / (2 * sigma**2))
@@ -22,9 +23,9 @@ def strain_map(sample_x: np.ndarray,
     
     Parameters
     ----------
-    sample_x        np.ndarray: 2D mesh of the x positions of the xech motor
-    sample_x        np.ndarray: 2D mesh of the x positions of the yech motor
-    ffs          FitFileSeries: Objected containing the information of a folder of parsed .fit files
+    sample_x        np.ndarray: 2D mesh of the x positions in the sample space
+    sample_x        np.ndarray: 2D mesh of the y positions in the sample space
+    tensors         np.ndarray: 
     multiplier           float: Value multiplied to each strain component. Defaults to 1e4
     scale                  str: Must be in {'default', 'mean3sigma', 'uniform', 'other'}.
                                 * 'default'    lets matplotlib lets matplotlib decide the scales for
@@ -55,8 +56,8 @@ def strain_map(sample_x: np.ndarray,
         Additional keyword arguments:
         
 
-        - cbar_size : str, optional
-            Defines the size of the colorbar as a percentage of the plot. Example: `cbar_size='20%'`. Default is '10%'.
+        - cbar_width : str, optional
+            Defines the size of the colorbar as a percentage of the plot. Example: `cbar_width='20%'`. Default is '10%'.
         - cbar_norm : bool, optional
             If True, centers the colorbar values at 0. Default is False
         - nrows : int, optional
@@ -72,7 +73,7 @@ def strain_map(sample_x: np.ndarray,
             
     """
 
-    cbar_size = kwargs.pop('cbar_size', '10%')
+    cbar_width = kwargs.pop('cbar_width', '10%')
     nrows = kwargs.pop('nrows', 2)
     ncols = kwargs.pop('ncols', 3)
 
@@ -83,17 +84,17 @@ def strain_map(sample_x: np.ndarray,
     strain_components = [normalized_strain[:, index[0], index[1]] for index in voigt_indices]
     titles = ['ε$_{xx}$', 'ε$_{yy}$', 'ε$_{zz}$', 'ε$_{xy}$', 'ε$_{xz}$', 'ε$_{yz}$']
     
-    # indices of the xx, yy, zz, xy, xz, yz components in the flattened matrix
-    indices = [0, 4, 8, 1, 2, 5]
-    means    = np.nanmean(normalized_strain, axis = 0).flatten()[indices]
-    std_devs = np.nanstd( normalized_strain, axis = 0).flatten()[indices]
-    maxima   = np.nanmax( normalized_strain, axis = 0).flatten()[indices]
-    minima   = np.nanmin( normalized_strain, axis = 0).flatten()[indices]
     
     if summary:
+         # indices of the xx, yy, zz, xy, xz, yz components in the flattened matrix
+        indices = [0, 4, 8, 1, 2, 5]
+        means    = np.nanmean(normalized_strain, axis = 0).flatten()[indices]
+        std_devs = np.nanstd( normalized_strain, axis = 0).flatten()[indices]
+        maxima   = np.nanmax( normalized_strain, axis = 0).flatten()[indices]
+        minima   = np.nanmin( normalized_strain, axis = 0).flatten()[indices]
         # Print table with strain components ranges
-        table_col  = ['µ', 'σ', 'µ - 3σ', 'µ + 3σ', 'Minimum', 'Maximum']
-        table_row  = ['ε_xx', 'ε_yy', 'ε_zz', 'ε_xy', 'ε_xz', 'ε_yz']
+        table_cols = ['µ', 'σ', 'µ - 3σ', 'µ + 3σ', 'Minimum', 'Maximum']
+        table_rows = ['ε_xx', 'ε_yy', 'ε_zz', 'ε_xy', 'ε_xz', 'ε_yz']
         table_data = np.vstack((means, 
                                std_devs, 
                                means - 3*std_devs,
@@ -101,7 +102,8 @@ def strain_map(sample_x: np.ndarray,
                                minima,
                                maxima)).T
 
-        print(format_table(table_col, table_row, table_data))
+        print(tabular_data(table_cols, table_rows, table_data))
+        
     
     if scale == 'default':
         plotvmax = np.repeat(None, 6)
@@ -135,21 +137,22 @@ def strain_map(sample_x: np.ndarray,
                                                     plotvmin, 
                                                     plotvmax):
         
-        norm = mcolors.TwoSlopeNorm(vmin=plotmin, vcenter=0, vmax=plotmax) if cbar_norm else None
-        cbar_ticks = np.round([plotmin+0.01 ,plotmin/2,0,plotmax/2,plotmax-0.1],1) if cbar_norm else None
+        norm = TwoSlopeNorm(vmin=plotmin, vcenter=0, vmax=plotmax) if cbar_norm else None
         #cbar_ticks = np.fix([plotmin,plotmin/2,0,plotmax/2,plotmax]) if cbar_norm else None
        
         
         image = axes[axidx].pcolormesh(sample_x, 
                                        sample_y, 
                                        data.reshape(sample_x.shape, order = reshape_order), 
-                                        vmin=None if cbar_norm else plotmin, 
-                                        vmax=None if cbar_norm else plotmax,
+                                       vmin=None if cbar_norm else plotmin, 
+                                       vmax=None if cbar_norm else plotmax,
                                        norm = norm,
                                        **kwargs)
         
-        draw_colorbar(image, axes[axidx], cbar_size, ticks = cbar_ticks)
+        cbar_ticks = np.round([plotmin+0.01, plotmin/2, 0, plotmax/2, plotmax-0.1],1) if cbar_norm else None
+        draw_colorbar(image, cbar_width, ticks=cbar_ticks)
 
+        # Set axis labels on the perimiter
         if axidx[1] == 0:
             axes[axidx].set_ylabel('Position [µm]')
         if axidx[0] == axes.shape[0] - 1:
@@ -188,7 +191,7 @@ def strain4map(sample_x: np.ndarray,
     **kwargs : dict - passed to matplotlib.pyplot.pcolormesh
     
         Additional options:
-        - cbar_size : str, optional
+        - cbar_width : str, optional
             Defines the colorbar size as a percentage of the plot. Default is '10%'.
     
     Returns:
@@ -197,7 +200,7 @@ def strain4map(sample_x: np.ndarray,
         (fig, axes) matplotlib figure and axis objects.
     """
     
-    cbar_size = kwargs.pop('cbar_size', '10%')
+    cbar_width = kwargs.pop('cbar_width', '10%')
 
     fig, axes = plt.subplots(2, 2, figsize=(10, 8))  # 2x2 grid for four components
     
@@ -237,7 +240,7 @@ def strain4map(sample_x: np.ndarray,
                                 minima,
                                 maxima)).T
 
-        print(format_table(table_col, table_row, table_data))
+        print(tabular_data(table_col, table_row, table_data))
 
     # Define color scale ranges
     if scale == 'default':
@@ -273,7 +276,7 @@ def strain4map(sample_x: np.ndarray,
                                                     plotvmin, 
                                                     plotvmax):
 
-        norm = mcolors.TwoSlopeNorm(vmin=plotmin, vcenter=0, vmax=plotmax) if cbar_norm else None
+        norm = TwoSlopeNorm(vmin=plotmin, vcenter=0, vmax=plotmax) if cbar_norm else None
         cbar_ticks = np.round([plotmin+0.1, plotmin/2, 0, plotmax/2, plotmax-0.1], 1) if cbar_norm else None
         
         image = axes[axidx].pcolormesh(sample_x, 
@@ -284,7 +287,7 @@ def strain4map(sample_x: np.ndarray,
                                        norm=norm,
                                        **kwargs)
         
-        draw_colorbar(image, axes[axidx], cbar_size, ticks=cbar_ticks)
+        draw_colorbar(image, cbar_width, ticks=cbar_ticks)
 
         if axidx[1] == 0:
             axes[axidx].set_ylabel('Position [µm]')

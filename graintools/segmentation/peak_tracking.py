@@ -3,7 +3,7 @@ import multiprocess as mp
 from sklearn.neighbors import KDTree
 from tqdm import tqdm
 
-from graintools.utils.chunks import linear_chunks
+from graintools.utils import linear_chunks
 
 def _build_kdtrees(dataset):
     kdtrees = []

@@ -1,12 +1,20 @@
+import numpy as np
 import matplotlib as mpl
 from matplotlib.pyplot import colorbar
 from mpl_toolkits.axes_grid1 import make_axes_locatable
+from matplotlib.colors import TwoSlopeNorm
+from matplotlib.ticker import ScalarFormatter
 
-def normalized_colorbar_ticks(): 
+def colorbar_ticks_normalized(): 
     pass
 
-def sci_notation_colorbar_ticks():
-    fmt = matplotlib.ticker.ScalarFormatter(useMathText=True)
+def colorbar_ticks_sci_notation():
+    """_summary_
+
+    Returns:
+        _type_: _description_
+    """
+    fmt = ScalarFormatter(useMathText=True)
     fmt.set_powerlimits((0, 0))
     return fmt # to use add **kwarg in draw_colorbar(format = sci_notation_colorbar_ticks()):  
 
@@ -21,14 +29,12 @@ def draw_colorbar(image, width=5, pad=0.1, sci_notation=False, **kwargs):
                                            that supports a colorbar
     axis           [matplotlib.axes.Axes]: where the plot is located
     """
-    axis = image.axes
-    divider = make_axes_locatable(axis)
+    divider = make_axes_locatable(image.axes)
     cbar_ax = divider.append_axes('right', f'{width}%', pad = pad)
+    format  = colorbar_ticks_sci_notation() if sci_notation else None
+    orient  = kwargs.pop('orientation', 'vertical')
    
-    colorbar(image, cax = cbar_ax, orientation = 'vertical',
-                        format = sci_notation_colorbar_ticks() if sci_notation else None, 
-                        **kwargs)
-    
+    colorbar(image, cax=cbar_ax, orientation=orient, format=format, **kwargs)
 
 def apply_filters(data, filters):
     """
