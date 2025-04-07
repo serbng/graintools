@@ -1,5 +1,6 @@
 # To insert a function to remove duplicates OK
 # To insert a function to merge two peaklists
+# Track a peak
 # To insert a function for data_for_local_maxima given list of peaks
 import numpy as np
 from sklearn.neighbors import KDTree

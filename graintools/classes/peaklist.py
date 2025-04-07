@@ -222,7 +222,7 @@ class PeakList:
                     Examples:
                     >>> pl = PeakList(filepath)
                     >>> mask = {'intensity': lambda x: x > 10000} 
-                    >>> pl.filterby(mask)
+                    >>> pl.filter_by(mask)
                     
                     will return only the peaks with a fitted intensity larger than 10k.
 
@@ -231,7 +231,7 @@ class PeakList:
                     ...     return (x > cen - side/2) & (x < cen + side/2)
                     >>> mask = {'x_position': lambda x: is_in_interval(x, 1000, 10),
                     ...         'y_position': lambda x: is_in_interval(x, 1000, 10)}
-                    >>> pl.filterby(mask)
+                    >>> pl.filter_by(mask)
                               
                     will return the spots whose position is within a square centered at pixel (1000, 1000) with side 10
                        

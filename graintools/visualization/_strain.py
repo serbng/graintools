@@ -3,7 +3,7 @@ import matplotlib.pyplot as plt
 from matplotlib.colors import TwoSlopeNorm
 from scipy.optimize import curve_fit
 
-from graintools.visualization._utils import draw_colorbar
+from graintools.visualization import draw_colorbar
 from graintools.classes import FitFileSeries
 from graintools.utils import tabular_data
 
