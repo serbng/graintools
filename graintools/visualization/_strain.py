@@ -2,10 +2,11 @@ import numpy as np
 import matplotlib.pyplot as plt
 from matplotlib.colors import TwoSlopeNorm
 from scipy.optimize import curve_fit
-
-from graintools.visualization import draw_colorbar
 from graintools.classes import FitFileSeries
 from graintools.utils import tabular_data
+from graintools.visualization import (draw_colorbar, 
+                                      cbarticks_zero_centered, 
+                                      cbarticks_scientific)
 
 def __gaussian__(x, A, mu, sigma):
     return A * np.exp(- (x - mu)**2 / (2 * sigma**2))
@@ -137,7 +138,7 @@ def strain_map(sample_x: np.ndarray,
                                                     plotvmin, 
                                                     plotvmax):
         
-        norm = TwoSlopeNorm(vmin=plotmin, vcenter=0, vmax=plotmax) if cbar_norm else None
+        norm, cbar_ticks = cbarticks_zero_centered(vmin=plotmin, vmax=plotmax) if cbar_norm else (None, None)
         #cbar_ticks = np.fix([plotmin,plotmin/2,0,plotmax/2,plotmax]) if cbar_norm else None
        
         
@@ -149,8 +150,7 @@ def strain_map(sample_x: np.ndarray,
                                        norm = norm,
                                        **kwargs)
         
-        cbar_ticks = np.round([plotmin+0.01, plotmin/2, 0, plotmax/2, plotmax-0.1],1) if cbar_norm else None
-        draw_colorbar(image, cbar_width, ticks=cbar_ticks)
+        draw_colorbar(image, width=cbar_width, ticks=cbar_ticks)
 
         # Set axis labels on the perimiter
         if axidx[1] == 0:
@@ -200,7 +200,7 @@ def strain4map(sample_x: np.ndarray,
         (fig, axes) matplotlib figure and axis objects.
     """
     
-    cbar_width = kwargs.pop('cbar_width', '10%')
+    cbar_width = kwargs.pop('cbar_width', '10')
 
     fig, axes = plt.subplots(2, 2, figsize=(10, 8))  # 2x2 grid for four components
     
