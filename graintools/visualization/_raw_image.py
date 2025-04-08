@@ -1,7 +1,7 @@
 import fabio
 import numpy as np
 import matplotlib.pyplot as plt
-from graintools.utils.chunks import linear_chunks # for mosaic
+from graintools.utils import linear_chunks # for mosaic
 from graintools.visualization._utils import draw_colorbar
 
 def display_image(data, roi=None, **kwargs):
@@ -41,7 +41,7 @@ def display_image(data, roi=None, **kwargs):
     ax.set_ylabel('Y pixel')
     ax.set_aspect('equal')
     
-def build_mosaic(paths, num_rows, num_cols, roi_center, roi_boxsize, verbose=True):
+def mosaic(paths, num_rows, num_cols, roi_center, roi_boxsize, verbose=True):
     y1 = int(roi_center[0] - roi_boxsize[0] // 2)
     y2 = int(roi_center[0] + roi_boxsize[0] // 2)
     x1 = int(roi_center[1] - roi_boxsize[1] // 2)
@@ -65,7 +65,8 @@ def build_mosaic(paths, num_rows, num_cols, roi_center, roi_boxsize, verbose=Tru
                 if verbose:
                     print(f'Opening image {paths[image_index]}', end='\r')
                 try:
-                    image_data = fabio.open(paths[image_index]).data
+                    with fabio.open(paths[image_index]) as image:
+                        image_data = image.data
                     # Cropping
                     image_data = image_data[x1:x2, y1:y2]
                 except IOError:

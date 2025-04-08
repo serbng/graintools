@@ -40,7 +40,7 @@ class PeakList:
         if columns is not None: #Overwriting columns
             self._COLUMNS = columns
             
-        self._idx_map = {name : i for i, name in enumerate(self._COLUMNS)}
+        self._idx_map = {name: i for i, name in enumerate(self._COLUMNS)}
             
         if data is None:
             self._data = np.empty((0,len(self._COLUMNS)))
@@ -165,7 +165,9 @@ class PeakList:
         return DataFrame(self._data, columns=self._COLUMNS).to_string()
     
     def __repr__(self):
-        return f"PeakList(num_peaks={len(self._data)})\n{self._data})"
+        with np.printoptions(precision=3):
+            rstring = f"PeakList(num_peaks = {len(self.data)})\n{self._data}"
+        return rstring
     
     def __getitem__(self, key):
         # NumPy-like access to data. Ex.: peaklist[i,j], peaklist[:,2], etc...
@@ -286,8 +288,8 @@ class PeakList:
         
     def savetxt(self, filename: str, compact=False):
         padding = 2 # this is because the header starts with '# '
-        header  = f'File created at {time.asctime()} with PeakList.py\n'
-        header += f'Comments: nb of peaks {len(self._data)}\n'
+        header  = f'File created at {time.asctime()} with graintools/classes/peaklist.py\n'
+        header += f'Number of peaks {len(self._data)}\n'
         
         if compact: # minimum formatter width to have the values well stacked together
             fmts = '%7.2f'
@@ -300,4 +302,4 @@ class PeakList:
             # modify first formatter to shift first columns $pad caracters to the left
             fmts[0] = f'%{len(self._COLUMNS[0]) + padding}.2f'
             
-        np.savetxt(filename, self._data, header = header, fmt = fmts)
+        np.savetxt(filename, self._data, header=header, fmt=fmts)

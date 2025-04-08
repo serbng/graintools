@@ -5,20 +5,36 @@ from mpl_toolkits.axes_grid1 import make_axes_locatable
 from matplotlib.colors import TwoSlopeNorm
 from matplotlib.ticker import ScalarFormatter
 
-def colorbar_ticks_normalized(): 
-    pass
-
-def colorbar_ticks_sci_notation():
+def cbarticks_zero_centered(vmin, vmax): 
     """_summary_
-
-    Returns:
-        _type_: _description_
     """
-    fmt = ScalarFormatter(useMathText=True)
-    fmt.set_powerlimits((0, 0))
-    return fmt # to use add **kwarg in draw_colorbar(format = sci_notation_colorbar_ticks()):  
+    norm = TwoSlopeNorm(vcenter=0, vmin=vmin, vmax=vmax)
+    
+    factors = [0.25, 0.5, 0.75, 1]
+    positive_ticks = np.array([vmax*f for f in factors])
+    negative_ticks = np.array([vmin*f for f in factors[::-1]])
+    cbar_ticks = np.concatenate((negative_ticks, 0, positive_ticks), axis=None)
+    
+    return norm, cbar_ticks
 
-def draw_colorbar(image, width=5, pad=0.1, sci_notation=False, **kwargs):
+def cbarticks_scientific():
+    """
+    Return proper format to display the colorbar ticks with scientific notation
+
+    Example:
+    ...
+    fig, ax = plt.subplots()
+    image = ax.imshow(data)
+    format = cbarticks_scientific()
+    plt.colorbar(image, format=format)
+    # Or
+    # draw_colorbar(image, format=format)
+    """
+    format = ScalarFormatter(useMathText=True)
+    format.set_powerlimits((0, 0))
+    return format # to use in format **kwarg of plt.colorbar()
+
+def draw_colorbar(image, width=5, pad=0.1, **kwargs):
     """
     Make colorbars with the same width for a given image
     
@@ -28,10 +44,17 @@ def draw_colorbar(image, width=5, pad=0.1, sci_notation=False, **kwargs):
                                            Object returned by any matplotlib plotting function
                                            that supports a colorbar
     axis           [matplotlib.axes.Axes]: where the plot is located
+    
+    Keyword arguments
+    -----------
+    scientific                     [bool]: Format ticks using scientific notation
     """
+    scientific = kwargs.pop('scientific', False)
+    if scientific:
+        format=cbarticks_scientific()
+    
     divider = make_axes_locatable(image.axes)
     cbar_ax = divider.append_axes('right', f'{width}%', pad = pad)
-    format  = colorbar_ticks_sci_notation() if sci_notation else None
     orient  = kwargs.pop('orientation', 'vertical')
    
     colorbar(image, cax=cbar_ax, orientation=orient, format=format, **kwargs)
