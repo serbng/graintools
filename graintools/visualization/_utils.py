@@ -49,15 +49,15 @@ def draw_colorbar(image, width=5, pad=0.1, **kwargs):
     -----------
     scientific                     [bool]: Format ticks using scientific notation
     """
-    scientific = kwargs.pop('scientific', False)
-    if scientific:
-        format=cbarticks_scientific()
+    # scientific = kwargs.pop('scientific', None)
+    # if scientific:
+    #     format=cbarticks_scientific()
     
     divider = make_axes_locatable(image.axes)
     cbar_ax = divider.append_axes('right', f'{width}%', pad = pad)
     orient  = kwargs.pop('orientation', 'vertical')
    
-    colorbar(image, cax=cbar_ax, orientation=orient, format=format, **kwargs)
+    colorbar(image, cax=cbar_ax, orientation=orient, **kwargs)
 
 def apply_filters(data, filters):
     """
