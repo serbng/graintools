@@ -74,7 +74,7 @@ def strain_map(sample_x: np.ndarray,
             
     """
 
-    cbar_width = kwargs.pop('cbar_width', '10%')
+    cbar_width = kwargs.pop('cbar_width', '10')
     nrows = kwargs.pop('nrows', 2)
     ncols = kwargs.pop('ncols', 3)
 
