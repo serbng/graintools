@@ -28,7 +28,7 @@ def remove_duplicates(peaklist, tol=0.5):
     for i, peak in enumerate(peak_positions):
         if used[i]:
             continue
-        idx = tree.query_radius(peak.reshape(1,-1), r=tol)
+        idx, dist = tree.query_radius(peak.reshape(1,-1), r=tol, return_distance=True, sort_results=True)
         neighbors = idx[0]
         used[neighbors] = True
         
