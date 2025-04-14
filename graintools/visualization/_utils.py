@@ -6,13 +6,36 @@ from matplotlib.colors import TwoSlopeNorm
 from matplotlib.ticker import ScalarFormatter
 
 def cbarticks_zero_centered(vmin, vmax): 
-    """_summary_
     """
-    norm = TwoSlopeNorm(vcenter=0, vmin=vmin, vmax=vmax)
+    Generate a TwoSlopeNorm normalization (centered at zero) and corresponding ticks for the colorbar. 
+    If vmin and vmax have the same sign, the colorbar will be onesided.
+    
+    Parameters
+    ----------
+    vmin [float]: Minimum value for the data.
+    vmax [float]: Maximum value for the data.
+        
+    Returns
+    -------
+    norm   [TwoSlopeNorm]: Normalization object with center zero.
+    cbar_ticks [np.array]: Array of ticks for the colorbar.
+    """
+    if vmax < vmin:
+        raise ValueError("vmin and vmax must be in ascending order")
     
     factors = [0.25, 0.5, 0.75, 1]
     positive_ticks = np.array([vmax*f for f in factors])
     negative_ticks = np.array([vmin*f for f in factors[::-1]])
+    
+    # If vmin and vmax have the same sign, adjust the onesided colorbar
+    if vmin >= 0:
+        vmin = -1e-8
+        negative_ticks = np.array([])
+    if vmax <= 0:
+        vmax = +1e-8
+        positive_ticks = np.array([])
+        
+    norm = TwoSlopeNorm(vcenter=0, vmin=vmin, vmax=vmax)
     cbar_ticks = np.concatenate((negative_ticks, 0, positive_ticks), axis=None)
     
     return norm, cbar_ticks
@@ -79,6 +102,26 @@ def apply_filters(data, filters):
     condition, threshold = filters    
     data = np.where(condition < threshold, np.nan, data)
     return data
+
+def limits_meanNstd(data, std_mul):
+    """
+    Returns the tuple (mean - std_mul * std, mean + std_mul * std) computed on data values.
+    
+    Parameters
+    ----------
+    data    [np.ndarray]: array of values, can contain np.nan.
+    std_mul      [float]: std scaling value.
+          
+    Returns
+    -------
+    limits       [tuple]: The computed range values.
+    """
+    if std_mul == 0:
+        return None, None
+
+    mean_val = np.nanmean(data)
+    std_val  = np.nanstd(data)
+    return mean_val-std_mul*std_val, mean_val+std_mul*std_val
 
 def apply_style(style):
     if style not in ["jupyter_dark", "jupyter_light", "default", "atom_dark", "jupyter_night"]:
