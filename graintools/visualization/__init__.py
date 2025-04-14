@@ -1,3 +1,3 @@
-from ._utils import draw_colorbar, cbarticks_scientific, cbarticks_zero_centered
+from ._utils import draw_colorbar, cbarticks_scientific, cbarticks_zero_centered, limits_meanNstd
 from ._strain import strain_map, strain4map, strain_histogram
 from ._raw_image import display_image, mosaic
