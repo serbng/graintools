@@ -6,162 +6,114 @@ from graintools.classes import FitFileSeries
 from graintools.utils import tabular_data
 from graintools.visualization import (draw_colorbar, 
                                       cbarticks_zero_centered, 
-                                      cbarticks_scientific)
+                                      cbarticks_scientific,
+                                      limits_meanNstd)
 
 def __gaussian__(x, A, mu, sigma):
     return A * np.exp(- (x - mu)**2 / (2 * sigma**2))
 
-def strain_map(sample_x: np.ndarray, 
-               sample_y: np.ndarray, 
-               ffs: FitFileSeries,
-               multiplier:  float = 1e4, 
-               scale:         str = 'default',
-               reshape_order: str = 'C',
-               summary:      bool = False,
-               cbar_norm:     bool = False,
-               **kwargs):
-    """Plot the six strain components εxx, εyy, εzz, εxy, εxz, εyz.
+def strain_map(x, y, strain_tensors, **kwargs):
+    """
+    Plot six strain component maps (exx eyy, ezz, eₓxy, exz, and eyz) using a list of 3×3 strain tensors.
     
     Parameters
     ----------
-    sample_x        np.ndarray: 2D mesh of the x positions in the sample space
-    sample_x        np.ndarray: 2D mesh of the y positions in the sample space
-    tensors         np.ndarray: 
-    multiplier           float: Value multiplied to each strain component. Defaults to 1e4
-    scale                  str: Must be in {'default', 'mean3sigma', 'uniform', 'other'}.
-                                * 'default'    lets matplotlib lets matplotlib decide the scales for
-                                               each plot: each plot will have a colorbar between its
-                                               minimum and maximum value.
-                                * 'mean3sigma' each plot will have a colorbar between mean - 3sigma
-                                               and mean + 3sigma.
-                                               The value 3 can be substituted with any value and is
-                                               parsed as a float. Example 'mean4.5sigma' will work.
-                                * 'uniform'    The same colorbar will be applied to all components.
-                                               the limits are between +- max(np.abs(components)).
-                                * 'other'      Custom values for the colorbar limits will be applied
-                                               to all plots. vmin and vmax kwargs must be provided.
-    reshape_order          str: Must be in {'C', 'F', 'A'}. Refer to numpy.reshape documentation. 
-                                Defaults to 'C'.
-                                Notes:
-                                The data extracted from the FitFileSeries object is reshaped to
-                                match the sample_x shape. This variable is passed to numpy.reshape
-                                to specify how to reshape it.
-                                https://numpy.org/doc/stable/reference/generated/numpy.reshape.html
-    summary               bool: Print a table summarizing some notable values for each component.
-                                (Mean, STD, Mean+3*STD, Mean-3*STD, Max, Min)
-                                
-    Keyword arguments
-    ----------
-    **kwargs : dict - passed to matplotlib.pyplot.pcolormesh
-
-        Additional keyword arguments:
+    x                  [np.ndarray]: x-coordinate values (2D grid NxM).
+    y                  [np.ndarray]: y-coordinate values (2D grid NxM).
+    strain_tensors list[np.ndarray]: list of 3×3 strain tensors corresponding to each grid point.
+    
+    Keyword Arguments
+    -----------------
+    multiplier            [float]: Factor to multiply each strain component.  Default 1.0.
+    reshape_order {'C', 'F', 'A'}: Order for numpy.reshape to match the grid shape. Default 'C'.
+        scale {'mean[sigma_value]sigma', 'uniform', 'default'}: default 'default'
+            Color scaling mode:
+              - 'mean[sigma_value]sigma': Set limits as mean ± (sigma_value × std). E.g., 'mean3sigma'.
+              - 'uniform': Apply same limits to all components, computed as ±max(|component|) across all components.
+    cbar_width            [float]: Width of the colorbar, in percentage with respect to the axes width. Default 5
+    cbar_norm              [bool]: If True, center the colorbar at zero. Default False
+    ncols                   [int]: Number of columns in the subplots
+    nrows                   [int]: Number of rows in the subplots
+    figsize       tuple[int, int]: Size in inches of the figure
         
-
-        - cbar_width : str, optional
-            Defines the size of the colorbar as a percentage of the plot. Example: `cbar_width='20%'`. Default is '10%'.
-        - cbar_norm : bool, optional
-            If True, centers the colorbar values at 0. Default is False
-        - nrows : int, optional
-            Number of rows in the subplot grid. Default is 2.
-        - ncols : int, optional
-            Number of columns in the subplot grid. Default is 3.
-
-
-    Returns:
-    --------
-    tuple
-        (fig, ax) matplotlib figure and axis objects.
-            
+    Additional kwargs are passed to matplotlib.pyplot.pcolormesh.
+    
+    Returns
+    -------
+    fig   [matplotlib.figure.Figure]: The figure object containing the subplots.
+    axes                [np.ndarray]: Flattened array of subplot axes.
     """
+    # Extract custom keyword arguments.
+    multiplier     = kwargs.pop('multiplier', 1.0)
+    reshape_order  = kwargs.pop('reshape_order', 'C')
+    scale          = kwargs.pop('scale', 'default')
+    cbar_width     = kwargs.pop('cbar_width', 5)
+    cbar_norm      = kwargs.pop('cbar_norm', False)
+    figsize        = kwargs.pop('figsize', (12,10))
+    ncols          = kwargs.pop('ncols', 3)
+    nrows          = kwargs.pop('nrows', 2)
+    cbar_ticks     = None # if cbar_norm = True, this value will be overwritten
+    
+    # Ensure the number of strain tensors matches the grid size.
+    npoints = len(strain_tensors)
+    if npoints != x.size:
+        raise ValueError("Length of strain_tensors does not match the total number of grid points in x/y.")
+    
+    # Define the strain component keys and their respective indices.
+    components_index = {'xx': (0, 0), 'yy': (1, 1),
+                        'zz': (2, 2), 'xy': (0, 1),
+                        'xz': (0, 2), 'yz': (1, 2)}
+    
+    # Extract and reshape each strain component.
+    components = {}
+    for comp, index in components_index.items():
+        components[comp] = np.array([tensor[index] * multiplier for tensor in strain_tensors])
+        components[comp] = components[comp].reshape(x.shape, order=reshape_order) 
+    
 
-    cbar_width = kwargs.pop('cbar_width', '10')
-    nrows = kwargs.pop('nrows', 2)
-    ncols = kwargs.pop('ncols', 3)
+    if scale == 'uniform':
+        global_max = max([np.nanmax(np.abs(component[comp])) for comp in components_index.keys()])
+        vmin, vmax = (-global_max, global_max)
 
-    fig, axes = plt.subplots(nrows, ncols, figsize = (11,6))
+    # Create a figure with six subplots arranged in 2 rows x 3 columns.
+    fig, axes = plt.subplots(nrows, ncols, figsize=figsize)
+    axes = axes.flatten()
     
-    normalized_strain = ffs.deviatoric_strain_crystal_frame * multiplier
-    voigt_indices     = [(0,0), (1,1), (2,2), (0,1), (0,2), (1,2)]
-    strain_components = [normalized_strain[:, index[0], index[1]] for index in voigt_indices]
-    titles = ['ε$_{xx}$', 'ε$_{yy}$', 'ε$_{zz}$', 'ε$_{xy}$', 'ε$_{xz}$', 'ε$_{yz}$']
-    
-    
-    if summary:
-         # indices of the xx, yy, zz, xy, xz, yz components in the flattened matrix
-        indices = [0, 4, 8, 1, 2, 5]
-        means    = np.nanmean(normalized_strain, axis = 0).flatten()[indices]
-        std_devs = np.nanstd( normalized_strain, axis = 0).flatten()[indices]
-        maxima   = np.nanmax( normalized_strain, axis = 0).flatten()[indices]
-        minima   = np.nanmin( normalized_strain, axis = 0).flatten()[indices]
-        # Print table with strain components ranges
-        table_cols = ['µ', 'σ', 'µ - 3σ', 'µ + 3σ', 'Minimum', 'Maximum']
-        table_rows = ['ε_xx', 'ε_yy', 'ε_zz', 'ε_xy', 'ε_xz', 'ε_yz']
-        table_data = np.vstack((means, 
-                               std_devs, 
-                               means - 3*std_devs,
-                               means + 3*std_devs,
-                               minima,
-                               maxima)).T
-
-        print(tabular_data(table_cols, table_rows, table_data))
+    # Loop over each strain component and generate a plot.
+    for i, (component, value) in enumerate(components.items()):
+        # Start with a copy of the remaining kwargs for pcolormesh.
+        singleplot_kwargs = kwargs.copy()
         
-    
-    if scale == 'default':
-        plotvmax = np.repeat(None, 6)
-        plotvmin = plotvmax
-    
-    elif scale.startswith('mean') and scale.endswith('sigma'):
-        std_mul  = float(scale.split('mean')[-1].split('sigma')[0]) 
-        plotvmax = [means[i] + std_mul*std_devs[i] for i in range(6)]
-        plotvmin = [means[i] - std_mul*std_devs[i] for i in range(6)]
+        if scale == 'default':
+            vmin = kwargs.get('vmin', np.nanmin(value))
+            vmax = kwargs.get('vmax', np.nanmax(value))
+            singleplot_kwargs.update({'vmin': vmin, 'vmax': vmax})
+            
+        if scale.startswith('mean') and scale.endswith('sigma'):
+            try:
+                std_mul = float(scale[len('mean'): -len('sigma')])
+            except ValueError:
+                std_mul = 3.0
+            vmin, vmax = limits_meanNstd(value, std_mul)
+            singleplot_kwargs.update({'vmin': vmin, 'vmax': vmax})
+            
+        # If cbar_norm is enabled, center the colorbar using a custom norm and put vmin and vmax to None
+        if cbar_norm:
+            # Determine normalization limits either from provided values or data.  
+            norm, cbar_ticks = cbarticks_zero_centered(vmin, vmax)
+            singleplot_kwargs['norm'] = norm
+            singleplot_kwargs['vmin'] = None
+            singleplot_kwargs['vmax'] = None
         
-    elif scale == 'uniform':
-        plotvmax = np.abs([minima.min(), maxima.max()]).max()
-        plotvmin = - plotvmax
-
-        plotvmin = np.repeat(plotvmin, 6)
-        plotvmax = np.repeat(plotvmax, 6)
+        # Create the pcolormesh plot.
+        mesh = axes[i].pcolormesh(x, y, value, **singleplot_kwargs)
+        axes[i].set_title(f"$\\varepsilon_{{{component}}}$")
+        axes[i].set_aspect('equal')
+                           
+        draw_colorbar(mesh, width=cbar_width, ticks=cbar_ticks)
     
-    elif scale == 'other':
-        try:
-            plotvmin = np.repeat(kwargs.pop('vmin'), 6)
-            plotvmax = np.repeat(kwargs.pop('vmax'), 6)
-        except KeyError:
-            raise KeyError("If you select scale = 'other' you must specify vmin and vmax")
-    
-    else:
-        raise Exception("scale must be in the list ['default', 'meanNsigma', 'uniform', 'other']")
-    
-    for axidx, data, title, plotmin, plotmax in zip(np.ndindex(axes.shape), 
-                                                    strain_components, 
-                                                    titles, 
-                                                    plotvmin, 
-                                                    plotvmax):
-        
-        norm, cbar_ticks = cbarticks_zero_centered(vmin=plotmin, vmax=plotmax) if cbar_norm else (None, None)
-        #cbar_ticks = np.fix([plotmin,plotmin/2,0,plotmax/2,plotmax]) if cbar_norm else None
-       
-        
-        image = axes[axidx].pcolormesh(sample_x, 
-                                       sample_y, 
-                                       data.reshape(sample_x.shape, order = reshape_order), 
-                                       vmin=None if cbar_norm else plotmin, 
-                                       vmax=None if cbar_norm else plotmax,
-                                       norm = norm,
-                                       **kwargs)
-        
-        draw_colorbar(image, width=cbar_width, ticks=cbar_ticks)
-
-        # Set axis labels on the perimiter
-        if axidx[1] == 0:
-            axes[axidx].set_ylabel('Position [µm]')
-        if axidx[0] == axes.shape[0] - 1:
-            axes[axidx].set_xlabel('Position [µm]')
-        axes[axidx].set_title(title)
-        axes[axidx].set_aspect('equal')
-        
+    fig.suptitle(f"Deviatoric strain components ($\\times 10^{{{-np.log10(multiplier):3.1f}}}$)")
     fig.tight_layout()
-
     return fig, axes
 
 def strain4map(sample_x: np.ndarray, 
