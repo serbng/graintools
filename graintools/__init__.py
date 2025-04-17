@@ -1,2 +1,2 @@
-__author__ = "blabla"
-__version__ = "0.1"
+__author__ = "Sergio Bongiorno"
+__version__ = "0.2"

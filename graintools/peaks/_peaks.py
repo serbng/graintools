@@ -1,7 +1,7 @@
 import numpy as np
 from sklearn.neighbors import KDTree
 
-from graintools.segmentation._peak_tracking import _build_kdtrees
+from graintools.segmentation.tracking import _build_kdtrees
 
 def remove_duplicates(peaklist, tol=0.5):
     """_summary_
