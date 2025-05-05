@@ -1,19 +1,24 @@
 import numpy as np
 import multiprocess as mp
-from sklearn.neighbors import KDTree
 from tqdm import tqdm
+from numba.typed import List
+from numba import njit
+
+# For use without 
+from sklearn.neighbors import KDTree
+
 
 from graintools.utils import linear_chunks
 
-# def _build_kdtrees(dataset):
-#     kdtrees = []
-#     for peaklist in dataset:
-#         if len(peaklist) > 0:
-#             tree = KDTree(peaklist[:,:2])
-#         else:
-#             tree = None
-#         kdtrees.append(tree)
-#     return kdtrees
+def _build_kdtrees(dataset):
+    kdtrees = []
+    for peaklist in dataset:
+        if len(peaklist) > 0:
+            tree = KDTree(peaklist[:,:2])
+        else:
+            tree = None
+        kdtrees.append(tree)
+    return kdtrees
 
 # def _track_peak(dataset, kdtrees, peak, tolerance, use_intensity=False):
 #     result = []
@@ -154,15 +159,9 @@ from graintools.utils import linear_chunks
 #     return spot_families
 
 
-# ----- TENTATIVO CON NUMBA -----
-
-from numba.typed import List
-from numba import njit
-import numpy as np
-
 def _numba_dataset(dataset):
     """
-    Prepare a Python list of NumPy arrays for fast Numba processing.
+    Prepare a Python list of NumPy arrays for processing with Numba.
 
     Parameters
     ----------
@@ -218,29 +217,32 @@ def _track_peak(nb_dataset, peak_x, peak_y, tolerance, use_intensity):
 
     for img_idx in range(len(nb_dataset)):
         peaks = nb_dataset[img_idx]
+        
         if peaks.shape[0] == 0:
-            continue
+            continue # List is empty, nothing to find
 
         x_dist = np.abs(peaks[:, 0] - peak_x)
         y_dist = np.abs(peaks[:, 1] - peak_y)
         mask   = (x_dist < tolerance) & (y_dist < tolerance)
 
         if not mask.any():
-            continue
+            continue # Nothing matched, move on
 
-        idxs = np.where(mask)[0]
-        best = idxs[0]
-        if idxs.size > 1:
+        indices = np.where(mask)[0]
+        
+        best    = indices[0]
+        # If I have more than one match
+        if indices.size > 1:
             if use_intensity and have_prev:
                 best_diff = 1.0e308
-                for k in idxs:
+                for k in indices:
                     diff = np.abs(peaks[k, 2] - I_prev)
                     if diff < best_diff:
                         best_diff = diff
                         best      = k
             else:
                 best_d = 1.0e308
-                for k in idxs:
+                for k in indices:
                     d = x_dist[k] + y_dist[k]
                     if d < best_d:
                         best_d = d
@@ -257,18 +259,19 @@ def _track_peak(nb_dataset, peak_x, peak_y, tolerance, use_intensity):
         I_prev    = peaks[best, 2]
         have_prev = True
 
-    # qui non usiamo più np.vstack, ma manual stack
+    # np.vstack does not work, so we implement the same functionality
+    # by ourselves
     n_rows = len(rows)
     if n_rows == 0:
-        # nessun match: ritorniamo un array vuoto con (0, n_col+1)
+        # No matches
         return np.empty((0, nb_dataset[0].shape[1] + 1), dtype=np.float64)
     else:
-        # numero di colonne = lunghezza di ogni row
+        # number of columns = length of the row, duh!
         n_cols = rows[0].shape[0]
-        out    = np.empty((n_rows, n_cols), dtype=np.float64)
+        result = np.empty((n_rows, n_cols), dtype=np.float64)
         for i in range(n_rows):
-            out[i, :] = rows[i]
-        return out
+            result[i, :] = rows[i]
+        return result
     
 
 def _track_chunk(chunk_indices, LUT, nb_dataset, tolerance, use_intensity):
@@ -328,12 +331,12 @@ def _worker(chunk_index):
         Mapping from peak index to its matched peaks array.
     """
     return _track_chunk(chunk_index,
+                        GLOBAL_LUT,
                         NUMBA_DATASET,        
-                        GLOBAL_LUT,           
                         GLOBAL_TOLERANCE,     
                         GLOBAL_INTENSITY_FLAG)
 
-def build_spot_families_numba(dataset, LUT, tolerance,
+def track_positions(dataset, LUT, tolerance,
                               workers=4,
                               chunk_size=1000,
                               use_intensity=False):

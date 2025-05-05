@@ -1,5 +1,40 @@
 import numpy as np
 
+def filter_spot_families(spot_families, appearance_maps):
+    filtered_families = []
+    for family, map in zip(spot_families, appearance_maps):
+        if family.size == 0:
+            filtered_families.append(family)
+            continue
+        
+        # 1) Which scan-positions are in the CC?
+        #    flat_indices is a 1D array of all idx where map==1
+        cc_indices = np.flatnonzero(map)  
+
+        # 2) Build a Boolean mask of which rows to keep
+        all_indices = family[:, 0].astype(int)
+        to_keep = np.isin(all_indices, cc_indices)
+
+        # 3) Apply it
+        filtered_families.append(family[to_keep])
+
+    return filtered_families
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 def dot_product_norm(arr1, arr2):
     """Normalized dot product of two binary images"""
     norm_arr = arr1 if np.count_nonzero(arr1) > np.count_nonzero(arr2) else arr2

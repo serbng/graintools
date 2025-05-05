@@ -89,12 +89,6 @@ def filter_by_length(families, length=100, inplace=True):
         
     if not inplace:
         return families
-    
-def filter_by_cc_area():
-    pass
-
-def filter_by_cc_aspect_ratio():
-    pass
 
 def filter_by_largest_cc_size(images, minsize=None, return_excluded=False):
     # If not specified, choose 1% of the image area
@@ -114,9 +108,3 @@ def filter_by_largest_cc_size(images, minsize=None, return_excluded=False):
         return np.delete(images, to_remove, axis=0), images[to_remove]
     
     return np.delete(images, to_remove, axis=0)
-
-def appearance_array(indices, length):
-    indices = indices.astype(np.uint64)
-    array = np.zeros(length, dtype=np.uint8)
-    array[indices] = 1
-    return array

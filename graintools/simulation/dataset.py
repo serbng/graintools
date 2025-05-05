@@ -154,6 +154,8 @@ class Dataset:
             axL.set_ylim(self.scan_start[1], self.scan_end[1])
             axL.set_aspect('equal')
             axL.set_title(f"Scan Grid (pt={i})")
+            axL.set_xlabel("Position [µm]")
+            axL.set_ylabel("Position [µm]")
 
             # Right subplot: Laue pattern
             axR.clear()
@@ -162,9 +164,13 @@ class Dataset:
             axR.set_title("Simulated Pattern")
             axR.set_xlim(0, 2018)
             axR.set_ylim(0, 2018)
+            axR.invert_yaxis()
             axR.set_aspect('equal')
+            axR.set_xlabel("X pixel")
+            axR.set_ylabel("Y pixel")
 
             # Trigger a redraw
+            fig.tight_layout()
             fig.canvas.draw_idle()
 
         # --- Button callbacks ---
