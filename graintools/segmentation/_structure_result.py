@@ -19,9 +19,17 @@ def _build_dict(families_list):
         
     return family_dict
 
-def _polish_dict(family_dict, tol):
+def _polish_family_dict(family_dict, tol=1, min_family_length=None):
+    to_remove = []
     for key, value in family_dict.items():
         family_dict[key] = remove_duplicates(value, tol=tol)
+        
+        if len(family_dict[key]) < min_family_length:
+            to_remove.append(key)
+    
+    if min_family_length is not None and to_remove != []:
+        for key in to_remove:
+            del family_dict[key]
     
     return family_dict
 
@@ -33,11 +41,16 @@ def _family_weighed_amap(family_dict, data_shape):
         
     return amap.reshape(data_shape).astype(int)
 
-def structure_result(spot_families, match_list):
+def structure_result(spot_families, match_list, tol=None, min_family_length=None):
     family_dicts = []
     matching_families = [[spot_families[i] for i in matches] for matches in match_list]
     
     for fam in matching_families:
-        family_dicts.append(_build_dict(fam))
+        family_dict = _build_dict(fam)
+        
+        if tol is not None:
+            family_dict = _polish_family_dict(family_dict, tol=tol, min_family_length=min_family_length)
+        
+        family_dicts.append(family_dict)
         
     return family_dicts

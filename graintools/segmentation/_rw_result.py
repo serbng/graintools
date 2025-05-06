@@ -9,6 +9,7 @@ def write_result_tohdf5(grain_dicts, data_shape, filename=None, columns=None):
     if filename is None:
         filename = "result.h5"
         
+        
     with h5py.File(filename, "w") as f:
         for i, grain in tqdm(enumerate(grain_dicts),
                              total=len(grain_dicts),
@@ -16,7 +17,7 @@ def write_result_tohdf5(grain_dicts, data_shape, filename=None, columns=None):
             
             amap = _family_weighed_amap(grain, data_shape)
             
-            outer_group = f.create_group(f"grain_{i}")
+            outer_group = f.create_group(f"grain_{i:0>3d}")
             outer_group.create_dataset("contour", data=amap, compression='gzip', chunks=True)
             
             for image, peaks in grain.items():
