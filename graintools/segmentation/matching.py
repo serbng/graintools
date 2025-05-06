@@ -1,4 +1,5 @@
 import numpy as np
+from tqdm import tqdm
 from numba import njit, prange
 
 def filter_spot_families(spot_families, appearance_maps):
