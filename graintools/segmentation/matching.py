@@ -73,7 +73,7 @@ def _match_one_image(image1, flattened_amaps, norms, threshold):
     returns   : boolean[N] mask of which maps >= threshold
     """
     N, P = flattened_amaps.shape
-    mask = np.zeros(N, dtype=bool)
+    mask = np.zeros(N, dtype=np.bool_)
 
     # Compute norm1 = ||image1||
     sum1 = 0

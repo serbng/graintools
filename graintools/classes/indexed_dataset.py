@@ -104,7 +104,15 @@ class FitFileSeries:
         """Look through the attributes of class fitfile and create corresponding attributes for fitfileseries containing the values of given fitfile attribute for each parsed fitfile"""
         # List of attributes from a fitfile loaded on the fitfileseries class
         # Value chosen to be in the center of the scan
-        fitfile_attr_list = list(vars(self.fitlist[self.nb_files//2]).keys())
+        for i, fitfile in enumerate(self.fitlist):
+            try:
+                fitfile.deviatoric_strain_crystal_frame
+                self.fitfile_index = i
+                break
+            except AttributeError:
+                continue
+                
+        fitfile_attr_list = list(vars(self.fitlist[self.fitfile_index]).keys())
         # Remove attributes that are not needed for fitfileseries
         attributes = self._exclude_attributes(fitfile_attr_list, ['corfile',
                                                                   'timestamp',
@@ -121,7 +129,7 @@ class FitFileSeries:
         """
         # Type and shape of the data in the attribute
         try:
-            attr_value = getattr(self.fitlist[self.nb_files//2], attr)
+            attr_value = getattr(self.fitlist[self.fitfile_index], attr)
         except AttributeError:
             raise(AttributeError, f"Can't get the attribute {attr} from the fitfiles")
         

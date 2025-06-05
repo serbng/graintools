@@ -72,6 +72,9 @@ def get_largest_cc(image):
     Returns:
     out      np.ndarray: array with data of the largest connected component
     """
+    if np.count_nonzero(image) > image.size/2:
+        return image # if the image has more ones than zeros do nothing
+    
     num_labels, labeled_image, stats, centroids = cv.connectedComponentsWithStats(image)
     return _get_cc(labeled_image, _largest_cc_label(stats))
     

@@ -4,7 +4,7 @@ from tqdm import tqdm
 from numba.typed import List
 from numba import njit
 
-# For use without 
+# For use without numba
 from sklearn.neighbors import KDTree
 
 

@@ -17,7 +17,7 @@ def write_result_tohdf5(grain_dicts, data_shape, filename=None, columns=None):
             
             amap = _family_weighed_amap(grain, data_shape)
             
-            outer_group = f.create_group(f"grain_{i:0>3d}")
+            outer_group = f.create_group(f"grain_{i:0>4d}")
             outer_group.create_dataset("contour", data=amap, compression='gzip', chunks=True)
             
             for image, peaks in grain.items():
@@ -28,25 +28,24 @@ def write_result_tohdf5(grain_dicts, data_shape, filename=None, columns=None):
                     image_group.attrs["columns"] = np.array(columns, dtype='S')
                     
 def read_result_fromhdf5(filename):
-    result = {}  # will map (list_idx, image_idx) → structured array
+    result = []  # will map (list_idx, image_idx) → structured array
 
     with h5py.File(filename, "r") as f:
-        for group in f:                 # e.g. "list_0", "list_1", …
-            group_index = int(group.split("_")[1])
-            outer_group = f[group]
+        for grain in tqdm(f):                 # e.g. "list_0", "list_1", ...
+            grain_dict = {}
+            grain_index = int(grain.split("_")[1])
+            outer_group = f[grain]
 
             for image in outer_group:       # e.g. "12", "23", …
+                if not image.startswith("image"):
+                    continue
                 image_number = int(image.split("_")[1])
-                image_group  = outer_group[image_number]
+                image_group  = outer_group[image]
                 data = image_group["peaks"][()]  # 2D float array
-                try:
-                    cols = [c.decode() for c in image_group.attrs["columns"]]
                 
-                    # Wrap in a record array for named access:
-                    rec = np.rec.fromarrays(data.T, names=",".join(cols))
-                    result[(group_index, image)] = rec
-                except:
-                    result[group_index] = data
+                grain_dict[image_number] = data
+            
+            result.append(grain_dict)
 
     return result
     
