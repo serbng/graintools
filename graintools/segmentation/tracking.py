@@ -8,7 +8,7 @@ from numba import njit
 from sklearn.neighbors import KDTree
 
 
-from graintools.utils import linear_chunks
+from ..utils import linear_chunks
 
 def _build_kdtrees(dataset):
     kdtrees = []

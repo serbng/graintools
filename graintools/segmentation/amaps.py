@@ -77,37 +77,3 @@ def get_largest_cc(image):
     
     num_labels, labeled_image, stats, centroids = cv.connectedComponentsWithStats(image)
     return _get_cc(labeled_image, _largest_cc_label(stats))
-    
-def filter_by_length(families, length=100, inplace=True):
-    if not inplace:
-        families = deepcopy(families)
-    
-    to_remove = []
-    for i, family in enumerate(families):
-        if len(family) < length:
-            to_remove.append(i)
-    
-    for i in reversed(to_remove):
-        del families[i]
-        
-    if not inplace:
-        return families
-
-def filter_by_largest_cc_size(images, minsize=None, return_excluded=False):
-    # If not specified, choose 1% of the image area
-    if minsize is None:
-        minsize = int(0.01 * images.shape[1] * images.shape[2])
-        
-    to_remove = []
-    for i, image in enumerate(images):
-        # Compute connected components
-        num_labels, labeled_image, stats, centroids = cv.connectedComponentsWithStats(image)
-        # If largest component is too small, store its position in the image stack 
-        if stats[_largest_cc_label(stats), cv.CC_STAT_AREA] < minsize:
-            to_remove.append(i)       
-    to_remove = np.array(to_remove)
-    
-    if return_excluded:
-        return np.delete(images, to_remove, axis=0), images[to_remove]
-    
-    return np.delete(images, to_remove, axis=0)

@@ -1,11 +1,9 @@
-#   files in datasets   #
-#########################
+#files in datasets
 *.dat
 *.cor
 *.fit
 
-#       archives        #
-#########################
+#archives
 *.7z
 *.tar.xz
 
@@ -14,3 +12,9 @@ __pycache__*
 *check_points.ipynb*
 
 *.DS_Store*
+
+# setup.py dist directory
+dist
+# Egg metadata
+*.egg-info
+*.eggs

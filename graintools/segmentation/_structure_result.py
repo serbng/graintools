@@ -5,7 +5,7 @@ from collections import defaultdict
 from numba import njit, types
 from numba.typed import Dict, List
 
-from graintools.peaks import remove_duplicates
+from ..peaks import remove_duplicates
 
 @njit
 def _build_typed_dict(families_list):

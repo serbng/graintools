@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools >= 77.0.3"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "graintools"
+dynamic = ["version"]
+authors = [
+    {name = "Sergio Bongiorno", email = "sergiobng@proton.me"},
+]
+description = "Grain segmentation from Laue patterns"
+readme = "README.md"
+requires-python = ">=3.8"
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Operating System :: OS Independent",
+]
+license = "MIT"
+dependencies = [
+    "numpy",
+    "multiprocess",
+    "scikit-learn",
+    "tqdm",
+    "numba",
+    "matplotlib",
+    "opencv-python",
+    "h5py"
+]
+
+[project.optional-dependencies]
+full = ["lauetools"]
+
+[tool.setuptools.packages.find]
+include = ["graintools", "graintools.*"]
+namespaces = false
+
+[project.urls]
+Homepage = "https://github.com/serbng/graintools"
+Issues = "https://github.com/serbng/graintools/issues"

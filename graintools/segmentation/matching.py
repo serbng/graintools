@@ -115,7 +115,7 @@ def find_matches(appearance_maps, threshold):
     Returns
     -------
     groups : List[List[int]]
-        Each sub‐list is the indices of one distinct group of matching maps.
+        Each sub-list is the indices of one distinct group of matching maps.
     """
     # 1) Prepare flat_maps and norms once
     flattened_maps, norms = _prepare_maps(appearance_maps)
