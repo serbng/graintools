@@ -18,3 +18,5 @@ dist
 # Egg metadata
 *.egg-info
 *.eggs
+
+.vscode

@@ -44,7 +44,8 @@ def _prepare_maps(appearance_maps):
     for i, map in enumerate(appearance_maps):
         flat = map.ravel().astype(np.uint8)
         flattened_maps[i] = flat
-        norms[i] = np.sqrt(flat.sum())  # Euclidean norm of 0/1 vector
+        # When the vector contains only 0/1, no need to square
+        norms[i] = np.sqrt(flat.sum())
         
     return flattened_maps, norms
 

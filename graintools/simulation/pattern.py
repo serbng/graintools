@@ -1,4 +1,5 @@
 import numpy as np
+import pandas as pd
 
 from LaueTools.CrystalParameters import Prepare_Grain
 from LaueTools.lauecore import SimulateLaue_full_np
@@ -47,20 +48,25 @@ def simulate_pattern(material, orientation, calibration_parameters, **kwargs):
                                   kf_direction     = 'Z>0', # default value
                                   removeharmonics  = 0)     # default value
     
-    # doscarding 2theta, chi, miller indices, reflection energy
-    x_position = result[3]
-    y_position = result[4]
-    twotheta   = result[0]
-    chi        = result[1]
-    
     # Some simulated reflection fall outside of the detector, remove them
-    to_keep  = np.ones(len(x_position), dtype=bool)
-    to_keep &= (x_position > 0) & (x_position < frame_shape[1])
-    to_keep &= (y_position > 0) & (y_position < frame_shape[0])
+    x, y = result[3], result[4]
+    to_keep  = np.ones(len(x), dtype=bool)
+    to_keep &= (x > 0) & (x < frame_shape[1])
+    to_keep &= (y > 0) & (y < frame_shape[0])
     
-    x_position = x_position[to_keep]
-    y_position = y_position[to_keep]
-    twotheta   = twotheta[to_keep]
-    chi        = chi[to_keep]
+    for value in result:
+        value = value[to_keep]
     
-    return np.vstack((x_position, y_position, twotheta, chi)).T
+    # Preparing dataframe
+    simulation_result = {
+        "h": result[2][:,0],
+        "k": result[2][:,1],
+        "l": result[2][:,2],
+        "2θ": result[0],
+        "χ": result[1],
+        "X": result[3],
+        "Y": result[4],
+        "Energy": result[5]
+    }
+    
+    return pd.DataFrame.from_dict(simulation_result).convert_dtypes()
