@@ -1,26 +1,13 @@
 import numpy as np
 import matplotlib.pyplot as plt
-from matplotlib.patches import PathPatch
 import ipywidgets as widgets
 from IPython.display import display
 from matplotlib.patches import PathPatch
 
-from graintools.utils.scan import mesh_points
+from ..utils.scan import mesh_points
 
 from .grain import Grain, draw_contour
-from .pattern import simulate_pattern
-
-
-
-def rotation_matrix(alpha, beta, gamma):
-    cosa = np.cos(alpha); sina = np.sin(alpha)
-    cosb = np.cos(beta);  sinb = np.sin(beta)
-    cosg = np.cos(gamma); sing = np.sin(gamma)
-
-    # Rotation matrix is Rz(gamma) * Ry(beta) * Rx(alpha)
-    return np.array([[cosb * cosg, sina * sinb*cosg - cosa * sing, cosa*sinb*cosg + sina*sing],
-                     [cosb * sing, sina * sinb*sing + cosa * cosg, cosa*sinb*sing - sina*cosg],
-                     [  - sinb   , sina * cosb                   , cosa*cosb                 ]])
+from .pattern import simulate_pattern, rotation_matrix
 
 class Dataset:
     def __init__(self, scan_start: tuple, scan_end: tuple, scan_step: tuple):

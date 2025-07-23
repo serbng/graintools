@@ -17,14 +17,14 @@ def draw_contour(center, radius, num_edges = 7, d = 0.25):
    
     Parameters
     ----------
-    center tuple[float, float]: coordinates of the center of the circle
-    radius             [float]: radius of the circle
-    num_edges            [int]: number of sides to approximate the circle
-    d                  [float]: degree of the distortion. 0.25 means that
-                                the radius changes by +- 25% randomly.  
+    center  (tuple[float]): coordinates of the center of the circle
+    radius         (float): radius of the circle
+    num_edges        (int): number of sides to approximate the circle
+    d              (float): degree of the distortion. 0.25 means that
+                            the radius changes by +- 25% randomly.  
     Returns
     ----------
-    path  [matpotlib.path.Path]: Path object
+    path  (matpotlib.path.Path): Path object
     """
     # number of points in the Path
     # There is the initial point and 3 points per cubic bezier curve.
@@ -38,6 +38,7 @@ def draw_contour(center, radius, num_edges = 7, d = 0.25):
     points = np.vstack((np.cos(angles), np.sin(angles))).T * (2*d*np.random.random(N) + 1 - d)[:, None]
     # Path vertices
     vertices = center + points * radius
+    # Make it a closed path
     vertices[-1,:] = vertices[0,:]
     
     return Path(vertices, codes)
