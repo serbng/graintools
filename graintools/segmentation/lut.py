@@ -5,11 +5,18 @@ from tqdm.autonotebook import tqdm
 
 from ..utils import linear_chunks, grid_chunks
 
-def _remove_duplicates(peak_positions, tolerance=1.0):
-    """
+def _remove_duplicates(peak_positions, tol=1.0):
+    """Removed duplicate positions, within given tolerance, inside peak_positions.
     Used in buildLUT -> _process_chunk
-    Rimuove posizioni duplicate (entro 'tolerance') all'interno dello stesso chunk.
-    Restituisce un array con posizioni "unique".
+
+    Args:
+        peak_positions (np.ndarray): Array with shape (N, 2), containing the (X, Y) peak positions
+        tol                 (float): Tolerance in the distance between peaks. If there are peaks with euclidean 
+                                     distance less than tol then only the average position is kept. 
+                                     Defaults to 1.0.
+
+    Returns:
+        result (np.ndarray): Array with peaks that are at least `tol` apart.
     """
     if len(peak_positions) == 0:
         return peak_positions
@@ -22,26 +29,30 @@ def _remove_duplicates(peak_positions, tolerance=1.0):
         if used[i]:
             continue
         # Find closes spots within a given tolerance
-        idx = tree.query_radius(peak.reshape(1, -1), r=tolerance)
+        # Peak is expected to be a np.array with ndim=2
+        idx = tree.query_radius(peak.reshape(1, -1), r=tol)
         neighbors = idx[0]
         used[neighbors] = True
-        # Take the mean position of the neighbouring peaks
+        # Append the mean position of the neighbouring peaks
         unique_positions.append(peak_positions[neighbors].mean(axis=0))
     
     return np.array(unique_positions)
-
-def _process_chunk(dataset, chunk_indices, tolerance=1.0):
-    """
-    Worker function used in buildLUT.
-    Funzione che verrà eseguita in parallelo per la costruzione della LUT
-    - chunk_indices: lista degli indici (o ID) delle immagini da processare.
-    - tolerance: tolleranza per la deduplicazione interna al chunk.
     
-    Passi:
-    1) Carica le posizioni dei picchi per ciascuna immagine del chunk
-    2) Concatena tutti i picchi in un unico array
-    3) Rimuove duplicati interni entro 'tolerance'
-    4) Restituisce l'array di posizioni uniche del chunk
+def _process_chunk(dataset, chunk_indices, tol=1.0):
+    """Worker function used in buildLUT.
+    1) Access a portion of the full dataset specified by chunk_indices, that can be generated either by
+    `..utils.grid_chunks` if the dataset shape is provided to buildLUT or by `..utils.linear_chunks` otherwise;
+    2) Concatenate the peaklists of the dataset chunk;
+    3) Apply to the resulting array _remove_duplicates;
+    4) Return result.
+
+    Args:
+        dataset      (list[np.ndarray]): list containing the peak positions of each image in the dataset
+        chunk_indices (list[list[int]]): list containing the indices corresponding to one chunk of dataset
+        tol           (float, optional): Used in _remove_duplicates. Defaults to 1.0.
+
+    Returns:
+        result (np.ndarray): Array with "unique" positions within the chunk of dataset
     """
     chunk_peaks_list = []
     for image_number in chunk_indices:
@@ -54,17 +65,22 @@ def _process_chunk(dataset, chunk_indices, tolerance=1.0):
     # Concatena tutte le posizioni del chunk
     chunk_peaks = np.vstack(chunk_peaks_list)
     # Deduplica internamente
-    chunk_peaks = _remove_duplicates(chunk_peaks, tolerance)
+    chunk_peaks = _remove_duplicates(chunk_peaks, tol)
     return chunk_peaks
 
-def _merge_chunks(peak_positions, chunk_peaks, tolerance=1.0):
-    """
-    Used in buildLUT to merge the results coming from the worker function.
-    Aggiorna la lista globale 'peaks' con i picchi 
-    provenienti dal chunk (chunk_peaks).
-    Usa un KD-Tree costruito UNA volta su 'positions' 
-    per verificare la distanza > 'tolerance'.
-    Ritorna un array numpy aggiornato.
+def _merge_chunks(peak_positions, chunk_peaks, tol=1.0):
+    """Used in buildLUT. Updates the global list of peaks `peak_positions` with the new peaks
+    found in another chunk.
+    For each of the new peaks in `chunk_peaks` check if there is already one present inside
+    `peak_positions` within a distance `tol`. If not, add it to the global peak list.
+
+    Args:
+        peak_positions (np.ndarray): Global peak list to be updated 
+        chunk_peaks    (np.ndarray): New peak list
+        tol                 (float): Distance used to query the KDTree. Defaults to 1.0.
+
+    Returns:
+        result (np.ndarray): _description_
     """
     if len(peak_positions) == 0:
         return chunk_peaks.copy()
@@ -74,7 +90,7 @@ def _merge_chunks(peak_positions, chunk_peaks, tolerance=1.0):
     
     for chunk_peak in chunk_peaks:
         dist, _ = tree.query(chunk_peak.reshape(1, -1), k=1)
-        if dist[0][0] > tolerance:
+        if dist[0][0] > tol:
             to_add.append(chunk_peak)
     
     if len(to_add) == 0:
@@ -83,49 +99,62 @@ def _merge_chunks(peak_positions, chunk_peaks, tolerance=1.0):
     to_add = np.array(to_add)
     return np.concatenate([peak_positions, to_add], axis=0)
 
-def buildLUT(dataset, 
-             dataset_shape=None,
-             tolerance=3.0, 
-             chunk_size=400,
-             workers=4):
-    """
-    Scorre tutte le immagini (81x81=6561), dividendole in blocchi (chunk) 
-    da 'chunk_size' immagini. Ogni chunk viene processato in parallelo
-    con 'n_jobs' processi.
+def buildLUT(dataset, shape=None, tol=3.0, chunksize=400, workers=4):
+    """Compute the average positions on the detector of the peaks that appear within `tol` throughout
+    the dataset. Using this look-up table lowers the computation load of the segmentation procedure.
     
-    Passi:
-    1) Suddividere i 6561 ID di immagine in chunk.
-    2) Avviare un Pool di multiprocessing con n_jobs worker.
-    3) Eseguire process_chunk() su ciascun chunk in parallelo (mappa).
-    4) Per ogni risultato, aggiornare la lista globale con update_global_with_chunk().
-    5) Restituisce l'array numpy di posizioni globali (x, y) uniche.
+    The dataset is divided in portions, each portion is processed in parallel, and their results are then
+    merged together. In each chunk of dataset the lists of peaks are concatenated are for neighbouring
+    peaks their average position on the detector is returned.
+
+    Args:
+        dataset (list[np.ndarray]): list containing the peak positions of each image in the dataset
+        shape         (tuple[int]): If a value is specified, it is used to determine the shape of the
+                                    dataset portions (square as opposed to linear). Defaults to None.
+        tol                (float): Tolerance in the distance between peaks. If there are peaks with euclidean 
+                                    distance less than tol then only the average position is kept. 
+                                    Defaults to 3.0.
+        chunksize            (int): Size of the chunks of data. If shape is specified, chunksize is interpreted
+                                    as the area of the square sub-grid, otherwise it is the length of the sub-
+                                    lists into which the dataset is subdivided. Defaults to 400.
+        workers              (int): Number of cpu cores used for parallelization. Defaults to 4.
+
+    Raises:
+        IndexError: If shape is provided and shape[0]*shape[1] != len(dataset), either we don't use all
+                    the dataset, or the indices will go beyond the list, eventually raising an IndexError.
+
+    Returns:
+        LUT (np.ndarray): Array (N, 2) of positions on the detector 
     """
-    if dataset_shape is None:
-        chunks = linear_chunks(len(dataset), chunk_size)
+    
+    if shape is None:
+        chunks = linear_chunks(len(dataset), chunksize)
+    # If shape is provided, working with square chunks reflects more the physical properties
+    # of the dataset 
     else:
-        num_rows, num_cols = dataset_shape
+        num_rows, num_cols = shape
         
         if num_rows*num_cols != len(dataset):
             raise IndexError(
-                f"dataset_shape {dataset_shape} incompatible with dataset length ({len(dataset)})."
-                f"{dataset_shape[0]} * {dataset_shape[1]} != {len(dataset)}."
+                f"dataset shape {shape} incompatible with dataset length ({len(dataset)})."
+                f"{shape[0]} * {shape[1]} != {len(dataset)}."
             )
             
-        chunk_size = int(np.sqrt(chunk_size))
-        chunks = grid_chunks(num_rows, num_cols, chunk_size)
+        chunksize = int(np.sqrt(chunksize))
+        chunks = grid_chunks(num_rows, num_cols, chunksize)
             
-    # Avviamo il pool di processi
     with mp.Pool(processes=workers) as pool:
         # Mapping the function _process_chunk onto each chunk
         # imap_unordered returns a generator of results, computed in parallel
         results = pool.imap_unordered(
-            lambda chunk: _process_chunk(dataset, chunk, tolerance), 
+            lambda chunk: _process_chunk(dataset, chunk, tol), 
             tqdm(chunks, total=len(chunks), desc='Processing chunks')
         )
         
+        # Initial global peak list is empty
         LUT = np.zeros((0, 2))
-        # Cycle through the chunks peaks
+        # Update look-up table with peaks coming from each chunk of dataset
         for chunk_peaks in results:
-            LUT = _merge_chunks(LUT, chunk_peaks, tolerance=tolerance)
+            LUT = _merge_chunks(LUT, chunk_peaks, tolerance=tol)
             
     return LUT
