@@ -1,7 +1,7 @@
 import numpy as np
 import multiprocess as mp
 from sklearn.neighbors import KDTree
-from tqdm import tqdm
+from tqdm.autonotebook import tqdm
 
 from ..utils import linear_chunks, grid_chunks
 

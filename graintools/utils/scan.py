@@ -1,6 +1,16 @@
 import numpy as np
 
-def mesh_points(start: tuple, end: tuple, step: tuple):
+def mesh_points(start, end, step):
+    """Generate an array of (x,y) positions spanning the area between the start and end points, with the specified step
+
+    Args:
+        start (tuple[float]): Position (x_i, y_i) where the scan begins
+        end   (tuple[float]): Position (x_f, y_f) where the scan ends
+        step  (tuple[float]): Step sizes along x and y
+
+    Returns:
+        points (np.ndarray): array with shape (N,2) containing the (x,y) positions
+    """
     xpoints = ((end[0] - start[0]) / step[0] + 1) * 1j
     ypoints = ((end[1] - start[1]) / step[1] + 1) * 1j
     

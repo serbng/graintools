@@ -1,5 +1,5 @@
 import numpy as np
-from tqdm import tqdm
+from tqdm.autonotebook import tqdm
 from numba import njit, prange
 
 def filter_spot_families(spot_families, appearance_maps):
@@ -54,7 +54,7 @@ def _match_one_image(image1, flattened_amaps, norms, threshold):
     """
     Numba-JITed appearance map matcher. The matcher computes the cosine similarity
     
-    cos(image1, image2) = (image1 \cdot image2) / ||image1|| ||image2||
+    cos(image1, image2) = (image1 dot image2) / ||image1|| ||image2||
     
     For each image2 in flattened_amaps. Then, returns a boolean mask to keep the
     maps for which cos(image1, image2) >= threshold.

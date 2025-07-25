@@ -15,15 +15,13 @@ def draw_contour(center, radius, num_edges = 7, d = 0.25):
     The path consists of cubic Bezier curves with points on a distorted 
     circle with the specified center and radius.
    
-    Parameters
-    ----------
+    Args:
     center  (tuple[float]): coordinates of the center of the circle
     radius         (float): radius of the circle
     num_edges        (int): number of sides to approximate the circle
     d              (float): degree of the distortion. 0.25 means that
                             the radius changes by +- 25% randomly.  
-    Returns
-    ----------
+    Returns:
     path  (matpotlib.path.Path): Path object
     """
     # number of points in the Path

@@ -20,12 +20,10 @@ def to_binary_image(positions, shape):
            [0, 1, 0]], dtype=uint8)
     """
     positions = positions.astype(np.uint64)
-    
-    image = np.zeros(shape, dtype=np.uint8)
-    i = positions // shape[0]
-    j = positions  % shape[1]
-    image[i,j] = 1   
-    return image
+    # Linear array to be reshaped later
+    image = np.zeros(shape[0]*shape[1], dtype=np.uint8)
+    image[positions] = 1
+    return image.reshape(shape)
 
 def _largest_cc_label(stats):
     """Return the label of the largest connected component, after the background. 

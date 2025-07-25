@@ -10,14 +10,22 @@ from .grain import Grain, draw_contour
 from .pattern import simulate_pattern, rotation_matrix
 
 class Dataset:
-    def __init__(self, scan_start: tuple, scan_end: tuple, scan_step: tuple):
-        
+    def __init__(self, scan_start, scan_end, scan_step):
+        """Class containing all the information that make up a dataset. Initial values are used to determine
+        the scanned area (i.e. the canvas) and the number and position of the scan points.
+
+        Args:
+            scan_start (tuple[float]): Position (x_i, y_i) where the scan begins
+            scan_end   (tuple[float]): Position (x_f, y_f) where the scan ends
+            scan_step  (tuple[float]): Step sizes along x and y
+
+        """
         self.scan_start  = scan_start
         self.scan_end    = scan_end
         self.scan_step   = scan_step
         self.scan_points = mesh_points(scan_start, scan_end, scan_step)
         self.length      = len(self.scan_points)
-        self.scan_shape  = (int((scan_end[0] - scan_start[0]) / scan_step[0] + 1),
+        self.shape       = (int((scan_end[0] - scan_start[0]) / scan_step[0] + 1),
                             int((scan_end[1] - scan_start[1]) / scan_step[1] + 1))
         
         self.grains  = []
@@ -25,18 +33,43 @@ class Dataset:
         self.spots = []
     
         
-    def generate_grains(self, centers, r_range=(2,4), **kwargs):
+    def generate_grains(self, centers=None, radii=None, **kwargs):
+        """Fill the area of the dataset with grains, as drawn by graintools.simulation.grain.draw_contour.
+        If centers and radii are not provided, reasonable values are inferred from the canvas parameters
+        as to cover its extension.
+
+        Args:
+            centers (Iterable[float]): list/array of center positions. The number of grains will match the
+                                       number of centers provided.
+            r_range (Iterable[float]): list/array of radius values. The number of grains will match the
+                                       number of radii provided.
+                                       
+        kwargs:
+            num_edges: passed to draw_contour
+                    d: passed to draw_contour
+        """
         self.grains = []
         self.orientations_ = []
+        
+        if centers is None and radii is None:
+            centers = mesh_points(
+                np.array(self.scan_start) + np.array([1, 1]),
+                np.array(self.scan_end)   - np.array([1, 1]),
+                np.array(self.scan_step)*8
+            )
+            
+            r_large = max(self.scan_step)
+            r_range = (5*r_large, 6.25*r_large)
+            radii = np.random.uniform(*r_range, size=centers.shape)
         
         if len(centers) > self.length:
             raise ValueError("I can't have more grains than scan points")
                
-        for center in centers:
+        for center, radius in zip(centers, radii):
             grain  = Grain()
             grain.center = center
-            grain.radius = np.random.uniform(*r_range)
-            grain.contour = draw_contour(center, grain.radius, **kwargs)
+            grain.radius = radius
+            grain.contour = draw_contour(grain.center, grain.radius, **kwargs)
             grain.euler_angles = np.random.uniform(0, 2*np.pi, size=(3,))
             
             # Each grain will have this average orientation
@@ -45,8 +78,23 @@ class Dataset:
             self.grains.append(grain)
             
     def simulate(self, material, calibration_parameters, orientation_noise=0.001, **kwargs):
+        """Assign an orientation to each grain and simulate its Laue pattern. At each scan position,
+        to each Euler angle, that gives the orientation of the grain, a white gaussian noise with
+        standard deviation orientation_noise is added.
+
+        Args:
+            material                    (str): Name of the material. Must match a key of the materials dictionary.
+                                               see also graintools.simulation.pattern.simulate_pattern
+            calibration_parameters (Iterable): List of the five calibration parameters [detector_distance, x_center,
+                                               y_center, x_beta, x_gamma]
+            orientation_noise         (float): Standard deviation of the WGN added to the Euler angles expressed in
+                                               degrees. Defaults to 0.001.
+        """
         if self.grains == []:
             raise ValueError("You must first generate some grains")
+        
+        # Convert angle in radians
+        orientation_noise *= np.pi/180
         
         self.spots = []
         for point in self.scan_points:
@@ -56,22 +104,26 @@ class Dataset:
                 if not grain.contour.contains_point(point):
                     continue # point is not inside a grain, skip it
                 
-                euler_angles = grain.euler_angles + np.random.uniform(0, orientation_noise, 3)
+                euler_angles = grain.euler_angles + np.random.normal(0, orientation_noise, 3)
                 orientation = rotation_matrix(*euler_angles)
                 
-                simulations.append(simulate_pattern(material, orientation, calibration_parameters, **kwargs))
+                simulated_spots_XY = simulate_pattern(
+                    material, orientation, calibration_parameters, **kwargs
+                )[["X", "Y"]].values
+                
+                simulations.append(simulated_spots_XY)
                 
             if simulations == []:
-                to_append = np.empty((0,4))
+                to_append = np.empty((0,2))
             else:
                 to_append = np.vstack(simulations)
                 
             self.spots.append(to_append)
             
-    
-    def plot(self):
+    @property
+    def grain_map(self):
         """
-        Plots the entire scanned area along with the generated grain contours.
+        Plots the scanned area along with the generated grain contours.
         """
         fig, ax = plt.subplots(figsize=(5, 5))
         # Optional: visualize the scan grid points.
@@ -80,20 +132,21 @@ class Dataset:
         # Plot each grain's contour.
         for grain in self.grains:
             # Draw the distorted contour.
-            patch = PathPatch(grain.contour, facecolor='none', edgecolor='blue', lw=1.2)
+            patch = PathPatch(grain.contour, facecolor='none', edgecolor='dodgerblue', lw=1.2)
             ax.add_patch(patch)
         
         ax.set_xlim(self.scan_start[0], self.scan_end[0])
         ax.set_ylim(self.scan_start[1], self.scan_end[1])
         ax.set_aspect('equal')
-        ax.set_title("Simulated Dataset with Grain Contours")
+        ax.set_title("Simulated grain contours")
 
     def navigate(self):
         """
-        Interactive navigator for Dataset using ipywidgets.
+        Navigate the dataset using the arrow widgets and the text box to choose the index of the 
+        scan point to display.
         """
         # grid dims and total points
-        nx, ny = self.scan_shape
+        nx, ny = self.shape
         n_total = self.length
 
         # --- Widgets ---
@@ -128,14 +181,14 @@ class Dataset:
             axL.clear()
             
             for g in self.grains:
-                axL.add_patch(PathPatch(g.contour, facecolor='none',edgecolor='blue', lw=1.2))
+                axL.add_patch(PathPatch(g.contour, facecolor='none',edgecolor='dodgerblue', lw=1.2))
                 
             pt = self.scan_points[i]
-            axL.plot(pt[0], pt[1], 'ro', ms=5)
+            axL.plot(pt[0], pt[1], 'o', color='orange', ms=5)
             
             for g in self.grains:
                 if g.contour.contains_point(pt):
-                    axL.add_patch(PathPatch(g.contour, facecolor='none',edgecolor='red', lw=2))
+                    axL.add_patch(PathPatch(g.contour, facecolor='none',edgecolor='orange', lw=2))
                     
             axL.set_xlim(self.scan_start[0], self.scan_end[0])
             axL.set_ylim(self.scan_start[1], self.scan_end[1])

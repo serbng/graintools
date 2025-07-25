@@ -1,6 +1,6 @@
 import numpy as np
 import multiprocess as mp
-from tqdm import tqdm
+from tqdm.autonotebook import tqdm
 from numba.typed import List
 from numba import njit
 

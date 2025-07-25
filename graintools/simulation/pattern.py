@@ -29,8 +29,7 @@ def rotation_matrix(alpha, beta, gamma):
 def simulate_pattern(material, orientation, calibration_parameters, **kwargs):
     """Simulate a Laue pattern
 
-    Parameters
-    ----------
+    Args:
         material                (str): Material name. Must be a key of the materials dictionary inside LaueTools.
                                        If not, the kwarg 'material_dictionary' is expected to be passed with the
                                        lattice parameters of the material.
@@ -46,16 +45,14 @@ def simulate_pattern(material, orientation, calibration_parameters, **kwargs):
                                            *    x_beta, x_gamma: deviation angles of the stabilizing stage from the flat position. Takes
                                                                  into account the shift of the relative angle between the sample and the beam.
 
-    Returns
-    ----------
+    Returns:
         result (pandas.DataFrame): dataframe containing the result. Has columns (h,k,l,2θ,χ,X,Y,Energy).
                                        (h,k,l) : Miller indices of the reflection
                                        (2θ,χ)  : Scattering angles
                                        (X,Y)   : Position of the reflection on the detector
                                        Energy  : Energy of the reflection in keV
         
-    Keyword arguments
-    ----------
+    Kwargs:
         Emin               (float): Minimum energy of the polychromatic X-ray beam in keV. Default value 5
         Emax               (float): Maximum energy of the polychromatic X-ray beam in keV. Default value 5
         material_dictionary (dict): Dictionary containing information of materials lattice parameters.
