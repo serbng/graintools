@@ -104,7 +104,7 @@ def buildLUT(dataset, shape=None, tol=3.0, chunksize=400, workers=4):
     the dataset. Using this look-up table lowers the computation load of the segmentation procedure.
     
     The dataset is divided in portions, each portion is processed in parallel, and their results are then
-    merged together. In each chunk of dataset the lists of peaks are concatenated are for neighbouring
+    merged together. In each chunk of dataset the lists of peaks are concatenated and for neighbouring
     peaks their average position on the detector is returned.
 
     Args:
@@ -155,6 +155,6 @@ def buildLUT(dataset, shape=None, tol=3.0, chunksize=400, workers=4):
         LUT = np.zeros((0, 2))
         # Update look-up table with peaks coming from each chunk of dataset
         for chunk_peaks in results:
-            LUT = _merge_chunks(LUT, chunk_peaks, tolerance=tol)
+            LUT = _merge_chunks(LUT, chunk_peaks, tol=tol)
             
     return LUT

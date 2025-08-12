@@ -109,7 +109,7 @@ class Dataset:
                 
                 simulated_spots_XY = simulate_pattern(
                     material, orientation, calibration_parameters, **kwargs
-                )[["X", "Y"]].values
+                )[["X", "Y"]].values.astype(float)
                 
                 simulations.append(simulated_spots_XY)
                 

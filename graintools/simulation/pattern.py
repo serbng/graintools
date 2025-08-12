@@ -86,6 +86,8 @@ def simulate_pattern(material, orientation, calibration_parameters, **kwargs):
                                   dictmaterials    = material_dictionary,
                                   kf_direction     = 'Z>0', # default value
                                   removeharmonics  = 0)     # default value
+    # Convert from tuple to list
+    result = list(result)
 
     # Some simulated reflection fall outside of the detector, remove them
     x, y = result[3], result[4]
@@ -93,8 +95,9 @@ def simulate_pattern(material, orientation, calibration_parameters, **kwargs):
     to_keep &= (y > 0) & (y < frame_shape[0])
     
     # Keep only the peaks that fall within the detector and round them
-    for value in result:
-        value = np.round(value[to_keep], decimals=2)
+    for i in range(len(result)):
+        result[i] = result[i][to_keep]
+        result[i] = np.round(result[i], decimals=2)
     
     # Preparing dataframe
     simulation_result = {
