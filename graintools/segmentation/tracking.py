@@ -34,7 +34,7 @@ def track_one_peak(dataset, peak_x, peak_y, tol, use_intensity):
                                                 column is expected to contain the intensity of the peaks.
         peak_x  (np.float64): X-coordinate (in pixels) of the peak to track.
         peak_y  (np.float64): Y-coordinate (in pixels) of the peak to track
-        tol     (np.float64): 
+        tol     (np.float64): tolerance distance from the tracked position
         use_intensity (bool): If True, when there is more than one peak close to (peak_x, peak_y) keep the closest
                               in intensity to the previous match. If false, the closest is kept
 

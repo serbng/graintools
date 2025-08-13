@@ -97,7 +97,7 @@ def simulate_pattern(material, orientation, calibration_parameters, **kwargs):
     # Keep only the peaks that fall within the detector and round them
     for i in range(len(result)):
         result[i] = result[i][to_keep]
-        result[i] = np.round(result[i], decimals=2)
+        result[i] = np.round(result[i], decimals=3)
     
     # Preparing dataframe
     simulation_result = {

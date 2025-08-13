@@ -147,8 +147,10 @@ def buildLUT(dataset, shape=None, tol=3.0, chunksize=400, workers=4):
         # Mapping the function _process_chunk onto each chunk
         # imap_unordered returns a generator of results, computed in parallel
         results = pool.imap_unordered(
-            lambda chunk: _process_chunk(dataset, chunk, tol), 
-            tqdm(chunks, total=len(chunks), desc='Processing chunks')
+            _process_chunk,
+            tqdm([(dataset, chunk, tol) for chunk in chunks], 
+                 total=len(chunks), 
+                 desc='Processing chunks')
         )
         
         # Initial global peak list is empty
