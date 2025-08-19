@@ -6,9 +6,6 @@ from tqdm import tqdm
 from ..peaks import remove_duplicates
 from .amaps import to_binary_image, get_largest_cc
 
-"""For each of the spot_families, remove the peaks that don't fall within the largest connected component.
-"""
-
 def families_largest_cc(spot_families, shape, order='C'):
     """Compute the largest connected component of each family and remove the entries that have an image
     index that doesn't belong to the largest cc.
@@ -82,7 +79,7 @@ def grain_contour_and_pattern(matching_families, shape, order='C'):
     return contour, pattern
     
 def build(spot_families, matching_indices, shape, order='C', keep_largest_cc=True, workers=4):
-    """_summary_
+    """Put together the pieces returned by the segmentation for a more readable result.
 
     Args:
         spot_families   (list[np.ndarray]): list of spot families as built using segmentation.track_positions.
@@ -90,8 +87,8 @@ def build(spot_families, matching_indices, shape, order='C', keep_largest_cc=Tru
                                             spot_families that have the similar appearance maps.
         shape                 (tuple[int]): shape of the dataset.
         order       ({'C', 'F'}, optional): 'C' if the dataset has been acquired scanning row-by-row, 'F' otherwise.
-        keep_largest_cc   (bool, optional): whether to remove the rows that don't belong to the largest connected
-                                            component for each spot family. Defaults to True.
+        keep_largest_cc   (bool, optional): whether to remove from each spot family the rows that don't belong to the
+                                             largest connected component. Defaults to True.
         workers            (int, optional): number of cpus to use in parallel to perform the operation. 
                                             Defaults to 4.
 
@@ -111,9 +108,7 @@ def build(spot_families, matching_indices, shape, order='C', keep_largest_cc=Tru
     matching_families_list = [
         [spot_families[i] for i in indices] for indices in matching_indices
     ]
-    
-    print(len(matching_families_list))
-    
+        
     with mp.Pool(workers) as pool:
         result = pool.starmap(
             grain_contour_and_pattern,
