@@ -13,7 +13,7 @@ graintools is a set of Python tools is aimed at segmenting X-ray diffraction dat
 ## Installation
 Install the test version
 ```bash
-python3 -m pip install --index-url https://test.pypi.org/graintools graintools
+python3 -m pip install --index-url https://test.pypi.org/simple/ graintools
 ```
 
 Or add it to your PYTHONPAH
