@@ -28,7 +28,12 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-full = ["lauetools"]
+full = [
+    "lauetools",
+    "jupyter",
+    "ipympl",
+    "ipykernel"
+]
 
 [tool.setuptools.packages.find]
 include = ["graintools", "graintools.*"]
