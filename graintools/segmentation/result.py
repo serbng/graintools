@@ -151,3 +151,36 @@ def write_toh5(h5path, result, compression='gzip', compression_opts=4):
                 compression_opts=compression_opts,
                 dtype=pattern.dtype
             )
+
+def read_fromh5(h5path):
+    """Load segmentation result from an h5 file written by write_toh5.
+    The file is expected to have a group for each grain; each group contains
+    two datasets: 'contour' (appearance map) and 'pattern' (average diffraction pattern).
+
+    Args:
+        h5path (str): Path of the h5 file to read.
+
+    Returns:
+        list[tuple[np.ndarray]]: Result of the segmentation as built by
+            segmentation.result.build, i.e., a list of (contour, pattern)
+            for each grain. The order follows the lexicographic order of
+            the grain groups (e.g., grain0000, grain0001, ...).
+
+    Notes:
+        Files created with lossless compression (e.g., 'gzip') are
+        transparently decompressed by h5py on read. See
+        https://docs.h5py.org/en/stable/high/dataset.html#lossless-compression-filters
+        for details.
+    """
+    result = []
+    with h5py.File(h5path, "r") as h5f:
+        # Collect grain-like groups and iterate in sorted order for stable output
+        grain_groups = [name for name, obj in h5f.items() if isinstance(obj, h5py.Group) and name.startswith("grain")]
+        for gname in sorted(grain_groups):
+            group = h5f[gname]
+            if "contour" not in group or "pattern" not in group:
+                raise KeyError(f"Group '{gname}' is missing required datasets 'contour' and/or 'pattern'.")
+            contour = group["contour"][()]
+            pattern = group["pattern"][()]
+            result.append((contour, pattern))
+    return result
