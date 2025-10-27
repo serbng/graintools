@@ -24,7 +24,12 @@ dependencies = [
     "numba",
     "matplotlib",
     "opencv-python",
-    "h5py"
+    "h5py",
+    "pandas",
+    "ipykernel",
+    "ipympk",
+    "jupyter",
+    "lauetools==3.1.19"
 ]
 
 [project.optional-dependencies]
