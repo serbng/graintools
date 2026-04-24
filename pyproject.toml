@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "graintools"
 version = "0.1"
 authors = [
-    {name = "Sergio Bongiorno", email = "sergiobng@proton.me"},
+    {name = "Sergio Bongiorno", email = "sbongiorno@proton.me"},
 ]
 description = "Grain segmentation from Laue patterns"
 readme = "README.md"
@@ -18,18 +18,11 @@ classifiers = [
 license = "MIT"
 dependencies = [
     "numpy",
-    "multiprocess",
-    "scikit-learn",
-    "tqdm",
+    "scipy",
     "numba",
-    "matplotlib",
-    "opencv-python",
+    "tqdm",
     "h5py",
-    "pandas",
-    "ipykernel",
-    "ipympk",
-    "jupyter",
-    "lauetools==3.1.19"
+    "matplotlib",
 ]
 
 [project.optional-dependencies]
@@ -37,12 +30,18 @@ full = [
     "lauetools",
     "jupyter",
     "ipympl",
-    "ipykernel"
+    "ipykernel",
+]
+dev = [
+    "pytest",
 ]
 
 [tool.setuptools.packages.find]
 include = ["graintools", "graintools.*"]
 namespaces = false
+
+[project.scripts]
+graintools-segment = "graintools.cli:main"
 
 [project.urls]
 Homepage = "https://github.com/serbng/graintools"

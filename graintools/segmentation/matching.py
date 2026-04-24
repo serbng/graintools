@@ -2,137 +2,179 @@ import numpy as np
 from tqdm.autonotebook import tqdm
 from numba import njit, prange
 
+from .amaps import bounding_box, bboxes_overlap
+
 def prepare_amaps(amaps):
-    """For each appearance map, return its flattened version and L2 norm
+    """Flatten appearance maps and precompute their L2 norms.
+
+    Each binary appearance map is flattened into a 1D vector. Because the
+    maps contain only 0/1 values, the L2 norm simplifies to sqrt(sum).
 
     Args:
-        amaps (Iterable[np.ndarray]): list or np.array containing the appearance maps
+        amaps (list[np.ndarray]): Appearance maps, each a 2D binary array
+                                  of the same shape.
 
     Returns:
-        flat_amaps (np.ndarray): array of shape (N,P) where N is the number of amaps
-                                 and P is their size. dtype=np.uint8
-        norms      (np.ndarray): array of shape (N,), dtype=np.float32
+        flat_amaps (np.ndarray): Array of shape (N, P) where N is the number
+                                 of maps and P is their flattened size.
+                                 dtype=np.uint8.
+        norms      (np.ndarray): Array of shape (N,) with the L2 norm of
+                                 each flattened map. dtype=np.float32.
     """
     N = len(amaps)
-    P = amaps[0].size 
-    
+    P = amaps[0].size
+
     flat_amaps = np.zeros((N, P), dtype=np.uint8)
     norms      = np.zeros(N, dtype=np.float32)
-    
-    for i, map in enumerate(amaps):
-        vect_amap = map.ravel().astype(np.uint8)
+
+    for i, amap in enumerate(amaps):
+        vect_amap = amap.ravel().astype(np.uint8)
         flat_amaps[i] = vect_amap
-        # When the vector contains only 0/1, no need to square
+        # For binary vectors: ||v||^2 = sum(v), so ||v|| = sqrt(sum(v))
         norms[i] = np.sqrt(vect_amap.sum())
-        
+
     return flat_amaps, norms
 
 @njit(parallel=True)
-def match_one_map(flat_amap1, flat_amaps, norms, threshold):
-    """Find the matches of flat_amap1 in flat_amaps. The cosine similarity is computed
-    
-    cos(flat_amap1, flat_amap2) = (flat_amap1 dot flat_amap2) / (norm1 * norm2) 
-    
-    for each flat_amap2 in flat_amaps. A boolean array is returned where True corresponds
-    to cos(flat_amap1, flat_amap2) >= threshold.
-    
-    This function uses numba.njit just-in-time compiler.
+def match_one_map(flat_amap1, flat_amaps, norms, threshold, candidates):
+    """Find appearance maps that match flat_amap1 above a similarity threshold.
+
+    Computes cosine similarity between flat_amap1 and each candidate map::
+
+        cos(u, v) = (u . v) / (||u|| * ||v||)
+
+    Only the indices listed in `candidates` are compared; the rest are
+    skipped. This allows the caller to pre-filter using bounding box
+    overlap, avoiding unnecessary computation for maps that cannot
+    possibly match.
+
+    This function is compiled with numba.njit(parallel=True) so that the
+    loop over candidates runs across CPU cores.
 
     Args:
-        flat_amap1 (np.ndarray): array of shape (P, ) with 0/1 values. dtype=np.uint8
-        flat_amaps (np.ndarray): array of shape (N,P) with 0/1 values. dtype=np.uint8
-        norms      (np.ndarray): array of shape (N, ). dtype=np.float32
-        threshold  (np.float32): cosine similarity threshold
+        flat_amap1 (np.ndarray): Flattened binary map, shape (P,). uint8.
+        flat_amaps (np.ndarray): All flattened maps, shape (N, P). uint8.
+        norms      (np.ndarray): Precomputed norms, shape (N,). float32.
+        threshold  (np.float32): Minimum cosine similarity to be a match.
+        candidates (np.ndarray): Indices into flat_amaps to compare against.
+                                 int64.
 
     Returns:
-        mask (np.ndarray): boolean array of shape (N, ). If mask[i] is True it means that
-                           flat_amaps[i] matches with flat_amap1. dtype=bool
+        np.ndarray: Boolean array of shape (len(candidates),). Entry k is
+                    True if flat_amaps[candidates[k]] matches flat_amap1.
     """
-    N, P = flat_amaps.shape
-    mask = np.zeros(N, dtype=np.bool_)
+    C = candidates.shape[0]
+    P = flat_amaps.shape[1]
+    mask = np.zeros(C, dtype=np.bool_)
 
-    # Compute norm1 = ||image1||
+    # Compute norm of the query map
     sum1 = 0
     for j in range(P):
         sum1 += flat_amap1[j]
     norm1 = np.sqrt(sum1)
-    
-    # If the image is empty, return early
+
     if norm1 == 0.0:
         return mask
 
-    for i in prange(N): # For each amap
+    for ci in prange(C):
+        i = candidates[ci]
         norm2 = norms[i]
-        
-        if norm2 == 0.0:
-            continue  # amap is empty, can't match
 
-        # Intersection count = image1 \cdot flat_maps[i]
+        if norm2 == 0.0:
+            continue
+
+        # Dot product (for binary vectors, this counts the intersection)
         intersection = 0
         amap = flat_amaps[i]
         for j in range(P):
             intersection += flat_amap1[j] & amap[j]
 
-        # cosine similarity
         cosine_similarity = intersection / (norm1 * norm2)
-        
+
         if cosine_similarity >= threshold:
-            mask[i] = True
+            mask[ci] = True
 
     return mask
 
-def find_matches(amaps, threshold):
-    """Find similar appearance maps using the cosine similarity criterion. For each amap1 in
-    amaps, calculate 
-    
-     cos(amap1, amap2) = (amap1 dot amap2) / (||amap1|| ||amap2||)
-     
-     for each amap2 in amaps. If cos(amap1, amap2) >= threshold, it means that amap1 and amap2
-     are a match. For each amap1 the result of this operation is stored in a list. The list
-     contains the indices of amaps that matched with amap1.
-     
-     Overall, the result is then a list of lists such that
-     result[0] is a list containing the matches of amaps[0],
-     result[1] is a list containing the matches of amaps[1], etc...
+def find_matches(amaps, threshold, quiet=False):
+    """Group appearance maps by cosine similarity.
+
+    For each appearance map, find all other maps whose cosine similarity
+    exceeds the threshold. Maps assigned to a cluster are not compared
+    again (single-assignment clustering).
+
+    Before computing similarity, bounding boxes are checked: two maps
+    whose bounding boxes do not overlap cannot have nonzero cosine
+    similarity, so they are skipped. This reduces the number of
+    expensive pairwise comparisons.
 
     Args:
-        amaps (Iterable[np.ndarray]): list | numpy array | tuple containing the appearance maps.
-                                      dtype will be cast to np.uint8
-        threshold (float): threshold value of cosine similarity. If greater than threshold, the
-                           maps are considered a match.
+        amaps (list[np.ndarray]): Appearance maps, each a 2D binary array
+                                  of the same shape.
+        threshold       (float): Cosine similarity threshold. Maps with
+                                 similarity >= threshold are grouped together.
+        quiet            (bool): If True, suppress the progress bar.
+                                 Defaults to False.
 
     Returns:
-        matches (list[list[int]]): list of list of indices. Sub-list i contains the indices of
-                                   amaps that match amaps[i]
+        list[list[int]]: Each sub-list contains the indices of maps that
+                         belong to the same cluster. Every map index appears
+                         in exactly one sub-list.
     """
-    # 1) Prepare flat_maps and norms once
+    # Flatten maps and precompute norms
     flat_amaps, norms = prepare_amaps(amaps)
     N = flat_amaps.shape[0]
+
+    # Precompute all bounding boxes at once: (N, 4) array
+    amap_stack = np.array(amaps, dtype=np.uint8)
+    bboxes = bounding_box(amap_stack)
 
     seen = np.zeros(N, dtype=bool)
     matches_list = []
 
-    for i in tqdm(range(N-1), total=N-1, desc='Finding matches'):
+    iterator = range(N - 1)
+    if not quiet:
+        iterator = tqdm(iterator, total=N - 1, desc='Finding matches')
+
+    for i in iterator:
         if seen[i]:
             continue
 
-        # compare i only to j's with j>i
-        leftover_amaps = flat_amaps[i+1:]
-        leftover_norms = norms[i+1:]
-        mask = match_one_map(
-            flat_amaps[i],
-            leftover_amaps,
-            leftover_norms,
-            np.float32(threshold)
-        )
-        # absolute indices of matches (need to add the starting index, i.e. i+1)
-        js = np.nonzero(mask)[0] + (i+1)
+        bbox_i = bboxes[i]
+        # If the map is empty (sentinel value -1), skip it
+        if bbox_i[0] == -1:
+            seen[i] = True
+            continue
 
-        # matches are itself + the j's
-        matches = [i] + js.tolist()
+        # Vectorized bounding box overlap: compare bbox_i against all
+        # remaining bboxes at once, then filter by not-seen and j > i
+        overlap_mask = bboxes_overlap(bbox_i, bboxes)
+        overlap_mask[:i + 1] = False   # only j > i
+        overlap_mask[seen] = False     # skip already-clustered maps
+        # Exclude empty maps (sentinel -1)
+        overlap_mask[bboxes[:, 0] == -1] = False
+
+        # Start the cluster with map i
+        matches = [i]
+
+        candidates = np.where(overlap_mask)[0].astype(np.int64)
+        if len(candidates) > 0:
+            mask = match_one_map(
+                flat_amaps[i],
+                flat_amaps,
+                norms,
+                np.float32(threshold),
+                candidates
+            )
+            js = candidates[mask]
+            matches.extend(js.tolist())
+
         matches_list.append(matches)
-
-        # mark them all as seen
         seen[matches] = True
+
+    # Any remaining unseen maps form their own single-element clusters
+    for i in np.where(~seen)[0]:
+        if bboxes[i, 0] != -1:
+            matches_list.append([i])
 
     return matches_list
